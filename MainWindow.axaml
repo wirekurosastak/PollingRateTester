@@ -1,0 +1,276 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="PollingRateTester.MainWindow"
+        Title="Polling Rate Tester"
+        Width="920" Height="640"
+        MinWidth="760" MinHeight="520"
+        WindowStartupLocation="CenterScreen"
+        Background="#0D0D12"
+        FontFamily="Segoe UI">
+
+    <Window.Styles>
+
+        <!-- Stat card border -->
+        <Style Selector="Border.StatCard">
+            <Setter Property="Background"      Value="#13131E"/>
+            <Setter Property="BorderBrush"     Value="#2A2A45"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius"    Value="12"/>
+            <Setter Property="Padding"         Value="18,14"/>
+        </Style>
+
+        <!-- Stat label (small caps header) -->
+        <Style Selector="TextBlock.StatLabel">
+            <Setter Property="Foreground" Value="#6E6E9A"/>
+            <Setter Property="FontSize"   Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+
+        <!-- Big number -->
+        <Style Selector="TextBlock.StatValue">
+            <Setter Property="Foreground" Value="#E8E8FF"/>
+            <Setter Property="FontSize"   Value="36"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin"     Value="0,4,0,0"/>
+        </Style>
+
+        <!-- "Hz" unit label -->
+        <Style Selector="TextBlock.StatUnit">
+            <Setter Property="Foreground"        Value="#6E6E9A"/>
+            <Setter Property="FontSize"          Value="13"/>
+            <Setter Property="FontWeight"        Value="SemiBold"/>
+            <Setter Property="VerticalAlignment" Value="Bottom"/>
+            <Setter Property="Margin"            Value="4,0,0,6"/>
+        </Style>
+
+        <!-- Primary button -->
+        <Style Selector="Button.Primary">
+            <Setter Property="Background"      Value="#7C4DFF"/>
+            <Setter Property="Foreground"      Value="White"/>
+            <Setter Property="FontSize"        Value="13"/>
+            <Setter Property="FontWeight"      Value="SemiBold"/>
+            <Setter Property="Padding"         Value="24,10"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="CornerRadius"    Value="8"/>
+            <Setter Property="Cursor"          Value="Hand"/>
+        </Style>
+        <Style Selector="Button.Primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#9B6DFF"/>
+        </Style>
+        <Style Selector="Button.Primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#5E35B1"/>
+        </Style>
+
+        <!-- Secondary button -->
+        <Style Selector="Button.Secondary">
+            <Setter Property="Background"      Value="#1A1A2E"/>
+            <Setter Property="Foreground"      Value="White"/>
+            <Setter Property="FontSize"        Value="13"/>
+            <Setter Property="FontWeight"      Value="SemiBold"/>
+            <Setter Property="Padding"         Value="24,10"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="BorderBrush"     Value="#2A2A45"/>
+            <Setter Property="CornerRadius"    Value="8"/>
+            <Setter Property="Cursor"          Value="Hand"/>
+        </Style>
+        <Style Selector="Button.Secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#22223A"/>
+        </Style>
+
+    </Window.Styles>
+
+    <Grid Margin="24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="16"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="16"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="16"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- ── Header ── -->
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+
+            <StackPanel>
+                <TextBlock Text="POLLING RATE TESTER"
+                           Foreground="#00E5FF"
+                           FontSize="11"
+                           FontWeight="Bold"/>
+                <TextBlock Text="Move your mouse to begin"
+                           Foreground="#E8E8FF"
+                           FontSize="22"
+                           FontWeight="SemiBold"
+                           Margin="0,4,0,0"/>
+            </StackPanel>
+
+            <StackPanel Grid.Column="1"
+                        Orientation="Horizontal"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Right">
+                <Button x:Name="btnReset"
+                        Content="Reset"
+                        Classes="Secondary"
+                        Click="BtnReset_Click"
+                        Margin="0,0,10,0"/>
+                <Button x:Name="btnStart"
+                        Content="Start Capture"
+                        Classes="Primary"
+                        Click="BtnStart_Click"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- ── Stat Cards ── -->
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Current -->
+            <Border Grid.Column="0" Classes="StatCard">
+                <Border.BorderBrush>
+                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="100%,100%">
+                        <GradientStop Color="#00E5FF" Offset="0"/>
+                        <GradientStop Color="#2A2A45" Offset="1"/>
+                    </LinearGradientBrush>
+                </Border.BorderBrush>
+                <StackPanel>
+                    <TextBlock Text="CURRENT" Classes="StatLabel"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <TextBlock x:Name="tbCurrent" Text="—" Classes="StatValue" Foreground="#00E5FF"/>
+                        <TextBlock Text="Hz" Classes="StatUnit"/>
+                    </StackPanel>
+                    <TextBlock x:Name="tbCurrentSub" Text="polling rate" Foreground="#6E6E9A" FontSize="11" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Average -->
+            <Border Grid.Column="2" Classes="StatCard">
+                <StackPanel>
+                    <TextBlock Text="AVERAGE" Classes="StatLabel"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <TextBlock x:Name="tbAverage" Text="—" Classes="StatValue"/>
+                        <TextBlock Text="Hz" Classes="StatUnit"/>
+                    </StackPanel>
+                    <TextBlock Text="last 3 seconds" Foreground="#6E6E9A" FontSize="11" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Max -->
+            <Border Grid.Column="4" Classes="StatCard">
+                <StackPanel>
+                    <TextBlock Text="MAX" Classes="StatLabel"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <TextBlock x:Name="tbMax" Text="—" Classes="StatValue" Foreground="#00E676"/>
+                        <TextBlock Text="Hz" Classes="StatUnit"/>
+                    </StackPanel>
+                    <TextBlock Text="peak observed" Foreground="#6E6E9A" FontSize="11" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Min -->
+            <Border Grid.Column="6" Classes="StatCard">
+                <StackPanel>
+                    <TextBlock Text="MIN" Classes="StatLabel"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                        <TextBlock x:Name="tbMin" Text="—" Classes="StatValue" Foreground="#FF6D00"/>
+                        <TextBlock Text="Hz" Classes="StatUnit"/>
+                    </StackPanel>
+                    <TextBlock Text="lowest observed" Foreground="#6E6E9A" FontSize="11" Margin="0,2,0,0"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- ── Graph + Histogram ── -->
+        <Grid Grid.Row="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Live Graph -->
+            <Border Grid.Column="0" Classes="StatCard" Padding="16,12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="8"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="LIVE POLLING RATE" Classes="StatLabel"/>
+                    <Canvas x:Name="graphCanvas" Grid.Row="2" ClipToBounds="True"/>
+                </Grid>
+            </Border>
+
+            <!-- Histogram -->
+            <Border Grid.Column="2" Classes="StatCard" Padding="16,12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="8"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="INTERVAL DISTRIBUTION" Classes="StatLabel"/>
+                    <Canvas x:Name="histCanvas" Grid.Row="2" ClipToBounds="True"/>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ── Status bar ── -->
+        <Border Grid.Row="6"
+                Background="#13131E"
+                BorderBrush="#2A2A45"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="16,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal">
+                    <Ellipse x:Name="statusDot"
+                             Width="8" Height="8"
+                             Fill="#6E6E9A"
+                             VerticalAlignment="Center"/>
+                    <TextBlock x:Name="tbStatus"
+                               Text="Waiting for mouse movement…"
+                               Foreground="#6E6E9A"
+                               FontSize="12"
+                               VerticalAlignment="Center"
+                               Margin="8,0,0,0"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Margin="0,0,8,0">
+                    <TextBlock Text="Samples: " Foreground="#6E6E9A" FontSize="12"/>
+                    <TextBlock x:Name="tbSamples" Text="0" Foreground="#6E6E9A" FontSize="12"/>
+                </StackPanel>
+
+                <Rectangle Grid.Column="2" Width="1" Fill="#2A2A45" Margin="8,0"/>
+
+                <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Jitter: ±" Foreground="#6E6E9A" FontSize="12"/>
+                    <TextBlock x:Name="tbJitter" Text="0.0" Foreground="#6E6E9A" FontSize="12"/>
+                    <TextBlock Text=" ms"       Foreground="#6E6E9A" FontSize="12"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

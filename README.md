@@ -67,7 +67,3 @@ Inter-event interval → Hz
 ```
 
 Each `WM_INPUT` message is timestamped, the interval from the previous event is recorded, and a rolling 3-second window of intervals is used to compute statistics.
-
-## License
-
-MIT
