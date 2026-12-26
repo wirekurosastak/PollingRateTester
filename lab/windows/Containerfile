@@ -1,0 +1,6 @@
+# Windows programs without Windows: Wine, a screen that nobody sees, and a hand that plays mouse and keyboard.
+FROM registry.fedoraproject.org/fedora:45
+RUN dnf -y --setopt=install_weak_deps=False install \
+        wine-core wine-common mesa-dri-drivers mesa-libGL \
+        xorg-x11-server-Xvfb xdotool xclip ImageMagick python3 procps-ng gcc libXtst-devel libX11-devel \
+    && dnf clean all

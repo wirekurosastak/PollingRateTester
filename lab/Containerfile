@@ -1,0 +1,10 @@
+# A virtual machine with Fedora's kernel for the devices, a screen that nobody sees for the window, and what makes the fake
+# devices.
+FROM registry.fedoraproject.org/fedora:45
+RUN dnf -y --setopt=install_weak_deps=False install \
+        gcc-c++ kernel-headers qemu-system-x86-core virtme-ng busybox file kmod procps-ng util-linux acl python3 polkit dbus-daemon \
+        kernel-core kernel-modules kernel-modules-extra \
+        libicu fontconfig libX11 libXext libXi libXrandr libXcursor libICE libSM mesa-libGL mesa-dri-drivers \
+        xorg-x11-server-Xvfb xdotool xclip ImageMagick \
+    && dnf clean all \
+    && useradd --uid 1000 player

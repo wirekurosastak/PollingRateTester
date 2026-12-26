@@ -1,0 +1,239 @@
+// Plays a device whose behaviour is known exactly, so that the lab can compare it with what Wireinput measures.
+//
+//   fakedevice mouse <hertz> <seconds> [missed]    moves fast; `missed` of 100 reports don't come
+//   fakedevice clicks <presses> <bounces>          clicks, and some clicks bounce after 6 ms
+//   fakedevice wheel <steps> <jumps>               scrolls down, with single steps up
+//   fakedevice gamepad                             a drifting left stick, a good right one, both turned around
+//   fakedevice hid <file> <seconds>                writes reports to a USB gadget as fast as the computer takes them
+
+#include <fcntl.h>
+#include <linux/uinput.h>
+#include <poll.h>
+#include <sched.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <ctime>
+#include <numbers>
+#include <string>
+#include <vector>
+
+namespace
+{
+
+class Clock
+{
+public:
+    Clock()
+    {
+        clock_gettime(CLOCK_MONOTONIC, &m_next);
+    }
+
+    /// Waits until exactly this long after the last time, however long the work in between took.
+    void wait(double microseconds)
+    {
+        m_next.tv_nsec += std::lround(microseconds * 1000);
+        while (m_next.tv_nsec >= 1'000'000'000) {
+            m_next.tv_nsec -= 1'000'000'000;
+            ++m_next.tv_sec;
+        }
+        clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &m_next, nullptr);
+    }
+
+private:
+    timespec m_next{};
+};
+
+class Device
+{
+public:
+    Device(const char *name, const std::vector<std::pair<int, int>> &codes)
+        : m_file(open("/dev/uinput", O_WRONLY | O_CLOEXEC))
+    {
+        if (m_file < 0) {
+            std::perror("/dev/uinput");
+            std::exit(1);
+        }
+        for (const auto &[type, code] : codes) {
+            ioctl(m_file, UI_SET_EVBIT, type);
+            const unsigned long request = type == EV_KEY ? UI_SET_KEYBIT : type == EV_REL ? UI_SET_RELBIT : UI_SET_ABSBIT;
+            ioctl(m_file, request, code);
+            if (type == EV_ABS) {
+                uinput_abs_setup axis{};
+                axis.code = static_cast<__u16>(code);
+                axis.absinfo.maximum = 255;
+                axis.absinfo.value = code == ABS_Z || code == ABS_RZ ? 0 : 128;
+                ioctl(m_file, UI_ABS_SETUP, &axis);
+            }
+        }
+        uinput_setup setup{};
+        setup.id = {BUS_VIRTUAL, 0x1209, 0x0002, 1};
+        std::strncpy(setup.name, name, sizeof setup.name - 1);
+        ioctl(m_file, UI_DEV_SETUP, &setup);
+        ioctl(m_file, UI_DEV_CREATE);
+        std::puts("ready");
+        std::fflush(stdout);
+        // Wireinput needs a moment to find and open it.
+        sleep(3);
+    }
+
+    ~Device()
+    {
+        sleep(2);
+        ioctl(m_file, UI_DEV_DESTROY);
+        close(m_file);
+    }
+
+    Device(const Device &) = delete;
+    Device &operator=(const Device &) = delete;
+
+    void report(const std::vector<input_event> &events) const
+    {
+        std::vector<input_event> all = events;
+        all.push_back(event(EV_SYN, SYN_REPORT, 0));
+        [[maybe_unused]] const auto written = write(m_file, all.data(), all.size() * sizeof(input_event));
+    }
+
+    static input_event event(int type, int code, int value)
+    {
+        input_event event{};
+        event.type = static_cast<__u16>(type);
+        event.code = static_cast<__u16>(code);
+        event.value = value;
+        return event;
+    }
+
+private:
+    int m_file;
+};
+
+void mouse(double hertz, double seconds, int missed)
+{
+    const Device device("Lab Mouse", {{EV_KEY, BTN_LEFT}, {EV_KEY, BTN_RIGHT}, {EV_REL, REL_X}, {EV_REL, REL_Y}});
+    Clock clock;
+    const int reports = static_cast<int>(hertz * seconds);
+    for (int i = 0; i < reports; ++i) {
+        clock.wait(1e6 / hertz);
+        if (missed > 0 && i % (100 / missed) == 0) {
+            continue;
+        }
+        const double angle = i / hertz * 12;
+        device.report({Device::event(EV_REL, REL_X, static_cast<int>(20 * std::cos(angle)) | 1), Device::event(EV_REL, REL_Y, static_cast<int>(20 * std::sin(angle)) | 1)});
+    }
+}
+
+void clicks(int presses, int bounces)
+{
+    const Device device("Lab Mouse", {{EV_KEY, BTN_LEFT}, {EV_KEY, BTN_RIGHT}, {EV_REL, REL_X}, {EV_REL, REL_Y}});
+    Clock clock;
+    for (int i = 0; i < presses; ++i) {
+        clock.wait(80'000);
+        device.report({Device::event(EV_KEY, BTN_LEFT, 1)});
+        clock.wait(30'000);
+        if (i < bounces) {
+            device.report({Device::event(EV_KEY, BTN_LEFT, 0)});
+            clock.wait(6'000);
+            device.report({Device::event(EV_KEY, BTN_LEFT, 1)});
+            clock.wait(30'000);
+        }
+        device.report({Device::event(EV_KEY, BTN_LEFT, 0)});
+    }
+}
+
+void wheel(int steps, int jumps)
+{
+    const Device device("Lab Mouse", {{EV_KEY, BTN_LEFT}, {EV_KEY, BTN_RIGHT}, {EV_REL, REL_X}, {EV_REL, REL_Y}, {EV_REL, REL_WHEEL}});
+    Clock clock;
+    for (int i = 0; i < steps; ++i) {
+        clock.wait(30'000);
+        device.report({Device::event(EV_REL, REL_WHEEL, i % 20 == 10 && i / 20 < jumps ? 1 : -1)});
+    }
+}
+
+void gamepad()
+{
+    const Device device("Lab Gamepad",
+                        {{EV_KEY, BTN_SOUTH}, {EV_KEY, BTN_EAST}, {EV_ABS, ABS_X}, {EV_ABS, ABS_Y}, {EV_ABS, ABS_Z}, {EV_ABS, ABS_RX}, {EV_ABS, ABS_RY}, {EV_ABS, ABS_RZ}});
+    Clock clock;
+    const auto axis = [](double value) {
+        return static_cast<int>(std::clamp(std::lround((value + 1) * 127.5), 0L, 255L));
+    };
+    for (const auto &[x, y, drift] : {std::tuple(ABS_X, ABS_Y, 0.1), std::tuple(ABS_RX, ABS_RY, 0.0)}) {
+        const auto move = [&](double across, double down) {
+            clock.wait(4000);
+            device.report({Device::event(EV_ABS, x, axis(across)), Device::event(EV_ABS, y, axis(down))});
+        };
+        for (int i = 0; i < 4; ++i) {
+            for (double r = 0.1; r <= 1; r += 0.1) {
+                move(r * std::cos(i * 1.6), r * std::sin(i * 1.6));
+            }
+            move(-drift, 0);
+            clock.wait(450'000);
+        }
+        for (int i = 0; i < 700; ++i) {
+            const double angle = i * std::numbers::pi / 300;
+            move(std::cos(angle), std::sin(angle));
+        }
+        move(0, 0);
+    }
+}
+
+void hid(const char *path, double seconds)
+{
+    const int file = open(path, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+    if (file < 0) {
+        std::perror(path);
+        std::exit(1);
+    }
+    timespec start{}, now{};
+    clock_gettime(CLOCK_MONOTONIC, &start);
+    long reports = 0;
+    do {
+        // There's room for the next report as soon as the computer has taken the last one.
+        pollfd ready{file, POLLOUT, 0};
+        poll(&ready, 1, 100);
+        // Buttons, the way across and down, and the wheel
+        const signed char report[4] = {0, static_cast<signed char>(reports / 500 % 2 == 0 ? 12 : -12), 5, 0};
+        if (write(file, report, sizeof report) == sizeof report) {
+            ++reports;
+        }
+        clock_gettime(CLOCK_MONOTONIC, &now);
+    } while (static_cast<double>(now.tv_sec - start.tv_sec) + static_cast<double>(now.tv_nsec - start.tv_nsec) / 1e9 < seconds);
+    std::printf("%.0f\n", static_cast<double>(reports) / seconds);
+    close(file);
+}
+
+}
+
+int main(int count, char **arguments)
+{
+    // The clock of this program has to be better than what it's used to measure.
+    sched_param priority{};
+    priority.sched_priority = 50;
+    sched_setscheduler(0, SCHED_FIFO, &priority);
+
+    const std::string what = count > 1 ? arguments[1] : "";
+    const auto number = [&](int index, double fallback) {
+        return count > index ? std::atof(arguments[index]) : fallback;
+    };
+    if (what == "mouse") {
+        mouse(number(2, 1000), number(3, 5), static_cast<int>(number(4, 0)));
+    } else if (what == "clicks") {
+        clicks(static_cast<int>(number(2, 20)), static_cast<int>(number(3, 0)));
+    } else if (what == "wheel") {
+        wheel(static_cast<int>(number(2, 60)), static_cast<int>(number(3, 0)));
+    } else if (what == "gamepad") {
+        gamepad();
+    } else if (what == "hid" && count > 2) {
+        hid(arguments[2], number(3, 5));
+    } else {
+        std::fputs("See the top of fakedevice.cpp.\n", stderr);
+        return 2;
+    }
+    return 0;
+}
