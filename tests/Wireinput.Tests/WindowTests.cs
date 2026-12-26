@@ -253,6 +253,29 @@ public class WindowTests
     }
 
     [AvaloniaFact]
+    public void The_click_on_pause_ends_with_the_test()
+    {
+        MainWindow window = Open();
+        Press(window, "btnStart");
+        long time = InputEvent.Now;
+        _system.Source!.Add(time - 70_000, InputEventKind.Button, Keys.FirstMouseButton, 1);
+        Settle(window);
+        // The button is let go, and that's what pauses the test. Nobody has looked into the queue in between.
+        _system.Source.Add(time, InputEventKind.Button, Keys.FirstMouseButton);
+        Press(window, "btnStart");
+        MousePage page = Find<MousePage>(window, "mousePage");
+        Assert.Equal((false, 70.0), (page.Buttons.Single().IsDown, (page.LastPress!.Value.Released - page.LastPress.Value.Pressed) / 1000.0));
+
+        // Whatever is still held when a test ends can't be held forever.
+        Press(window, "btnStart");
+        _system.Source.Add(InputEvent.Now, InputEventKind.Button, Keys.FirstMouseButton + 1, 1);
+        Press(window, "btnStart");
+        Assert.DoesNotContain(page.Buttons, button => button.IsDown);
+        Assert.Null(page.LastPress);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Buttons_that_send_keys_have_names()
     {
         MainWindow window = Open();

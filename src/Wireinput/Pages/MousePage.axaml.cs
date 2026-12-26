@@ -82,6 +82,9 @@ public partial class MousePage : TestPage
         }
     }
 
+    internal IEnumerable<ClickResult> Buttons => _clicks.Results;
+    internal Press? LastPress => _clicks.Last;
+
     private bool HasBegun => _reports > 0 || _clicks.Presses > 0 || _wheel.Up + _wheel.Down > 0;
 
     /// <summary>What every mouse has, and what hasn't arrived from this one.</summary>

@@ -49,31 +49,38 @@ public abstract class TestPage : UserControl
     /// <summary>Closes the device. The results stay.</summary>
     public virtual void End()
     {
-        _source?.Dispose();
+        if (_source == null) return;
+        // Whoever clicks on Pause with the mouse that's being tested has just let go of its button. That's still in the queue.
+        TakeIn(_source);
+        _source.Dispose();
         _source = null;
+        // From now on, nobody knows what's held down.
+        Interrupt();
     }
 
     /// <summary>Takes in what was reported since the last time, and shows it. Returns false when the device is gone.</summary>
     public bool Refresh()
     {
-        if (_source != null)
-        {
-            foreach (InputEvent item in _source.Queue.Take())
-            {
-                if (item.Kind == InputEventKind.Lost)
-                {
-                    _losses++;
-                    Interrupt();
-                }
-                else
-                {
-                    Handle(item);
-                }
-            }
-        }
+        if (_source != null) TakeIn(_source);
         DeviceName = _source?.DeviceName ?? DeviceName;
         Show(InputEvent.Now);
         return _source is not { IsGone: true };
+    }
+
+    private void TakeIn(IInputSource source)
+    {
+        foreach (InputEvent item in source.Queue.Take())
+        {
+            if (item.Kind == InputEventKind.Lost)
+            {
+                _losses++;
+                Interrupt();
+            }
+            else
+            {
+                Handle(item);
+            }
+        }
     }
 
     /// <summary>Throws the results away and measures from the beginning.</summary>
@@ -87,7 +94,7 @@ public abstract class TestPage : UserControl
 
     protected abstract void Handle(in InputEvent item);
 
-    /// <summary>Reports were lost, so nothing is known about what happened in between.</summary>
+    /// <summary>Reports were lost, or the test ended, so nothing is known about what happens in between.</summary>
     protected abstract void Interrupt();
 
     protected abstract void Clear();
