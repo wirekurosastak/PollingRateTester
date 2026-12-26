@@ -1,0 +1,38 @@
+# Builds the .rpm and the .deb with nfpm (https://nfpm.goreleaser.com). tools/package.sh fills in the variables.
+name: wireinput
+arch: ${ARCH}
+version: ${VERSION}
+section: utils
+priority: optional
+maintainer: wirekurosastak <wirekurosastak@users.noreply.github.com>
+description: |
+  Tests mice, keyboards and gamepads.
+  Wireinput measures the polling rate up to 8000 Hz, finds buttons and keys
+  that bounce, wheels that jump back and sticks that drift.
+homepage: https://github.com/wirekurosastak/Wireinput
+license: MIT
+contents:
+  - src: dist/linux-${MACHINE}/
+    dst: /usr/lib/wireinput
+    type: tree
+    expand: true
+  - src: /usr/lib/wireinput/Wireinput
+    dst: /usr/bin/wireinput
+    type: symlink
+  - src: packaging/linux/io.github.wirekurosastak.wireinput.desktop
+    dst: /usr/share/applications/io.github.wirekurosastak.wireinput.desktop
+  - src: packaging/linux/io.github.wirekurosastak.wireinput.policy
+    dst: /usr/share/polkit-1/actions/io.github.wirekurosastak.wireinput.policy
+  - src: packaging/wireinput.svg
+    dst: /usr/share/icons/hicolor/scalable/apps/io.github.wirekurosastak.wireinput.svg
+  - src: LICENSE
+    dst: /usr/share/doc/wireinput/LICENSE
+  - src: THIRD-PARTY.md
+    dst: /usr/share/doc/wireinput/THIRD-PARTY.md
+overrides:
+  rpm:
+    depends: [libicu, fontconfig, libX11, libXext, libXi, libXrandr, libXcursor, libICE, libSM]
+    recommends: [polkit]
+  deb:
+    depends: [libicu76 | libicu78 | libicu74 | libicu72 | libicu70, libfontconfig1, libx11-6, libxext6, libxi6, libxrandr2, libxcursor1, libice6, libsm6]
+    recommends: [pkexec]

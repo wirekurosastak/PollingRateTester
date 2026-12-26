@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Wireinput
+GenericName=Mouse, Keyboard and Gamepad Tester
+GenericName[hu]=Egér-, billentyűzet- és kontrollertesztelő
+Comment=Shows what your mouse, keyboard and gamepad really do
+Comment[hu]=Megmutatja, mit csinál valójában az egered, a billentyűzeted és a kontrollered
+Exec=wireinput
+Icon=io.github.wirekurosastak.wireinput
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=mouse;polling rate;double click;keyboard;gamepad;stick drift;egér;billentyűzet;kontroller;
+StartupWMClass=Wireinput
