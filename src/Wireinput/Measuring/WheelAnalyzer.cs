@@ -14,10 +14,18 @@ public sealed class WheelAnalyzer
     /// <summary>Single steps against the direction of the steps before and after them.</summary>
     public int WrongWay { get; private set; }
 
+    /// <summary>Whether a direction works. A step that jumped the wrong way doesn't show that.</summary>
+    public bool WorksUp => Up > WrongWay;
+
+    public bool WorksDown => Down > WrongWay;
+
     /// <summary>Steps to the side. Some wheels can be tilted, and some mice have a second wheel.</summary>
     public int Left { get; private set; }
 
     public int Right { get; private set; }
+
+    /// <summary>When it last turned up or down, and where to: 1 is up.</summary>
+    public (long Time, int Direction) LastStep => _last;
 
     /// <summary>Adds a turn: positive is up. More than one step can arrive at once.</summary>
     public void Add(long time, int steps)

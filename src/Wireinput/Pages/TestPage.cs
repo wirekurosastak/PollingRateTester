@@ -6,7 +6,7 @@ using Wireinput.Measuring;
 
 namespace Wireinput.Pages;
 
-/// <summary>What the three tests have in common: a device, what it reports, and what that means.</summary>
+/// <summary>What the tests have in common: a device, what it reports, and what that means.</summary>
 public abstract class TestPage : UserControl
 {
     private IInputSource? _source;
@@ -31,14 +31,12 @@ public abstract class TestPage : UserControl
     public abstract IEnumerable<string> Report { get; }
 
     /// <summary>What the numbers mean. The worst comes first.</summary>
-    public List<Finding> Findings
+    public List<Finding> Findings => Sort(Judge());
+
+    protected List<Finding> Sort(IEnumerable<Finding> findings)
     {
-        get
-        {
-            var findings = Judge().ToList();
-            if (_losses > 0) findings.Add(new Finding(FindingLevel.Notice, Texts.ReportsLost(_losses)));
-            return [.. findings.OrderByDescending(finding => finding.Level)];
-        }
+        if (_losses > 0) findings = findings.Append(new Finding(FindingLevel.Notice, Texts.ReportsLost(_losses)));
+        return [.. findings.OrderByDescending(finding => finding.Level)];
     }
 
     /// <summary>Measures with this device from now on, and closes it in the end.</summary>
@@ -111,11 +109,14 @@ public abstract class TestPage : UserControl
     {
         if (!rate.IsReliable) yield break;
         yield return $"{Texts.PollingRate}: {rate.NominalHz} Hz ({rate.AverageHz:0.0} Hz {Texts.Average.ToLower()})";
-        yield return $"{Texts.OnTime.ToLower()}: {OnTime(rate)}, {Texts.Jitter.ToLower()} ±{rate.JitterUs:0} µs, {Texts.LongestGap.ToLower()} {rate.LongestGapMs:0.0} ms";
+        yield return $"{Sentence(Texts.OnTime)}: {OnTime(rate)}, {Texts.Jitter.ToLower()} ±{rate.JitterUs:0} µs, {Texts.LongestGap.ToLower()} {rate.LongestGapMs:0.0} ms";
     }
 
     /// <summary>Rounding 99.96 up to "100 % on time" would be a lie.</summary>
     protected static string OnTime(RateResult rate) => Percent(Math.Floor(rate.OnTime * 1000) / 1000, 1);
+
+    /// <summary>"LEFT STICK" as it's written in a sentence.</summary>
+    protected static string Sentence(string title) => title[0] + title[1..].ToLower();
 
     protected static string Percent(double share, int digits = 0) => (share * 100).ToString("F" + digits, CultureInfo.CurrentCulture) + " %";
 }

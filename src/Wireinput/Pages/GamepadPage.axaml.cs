@@ -122,7 +122,4 @@ public partial class GamepadPage : TestPage
             yield return new Finding(FindingLevel.Bad, Texts.ButtonBounced(Texts.GamepadButton(button.Code), button.Bounces, $"{button.ShortestGapMs:0.0}"));
         foreach (Finding finding in JudgeRate(_result)) yield return finding;
     }
-
-    /// <summary>"LEFT STICK" as it's written in a sentence.</summary>
-    private static string Sentence(string title) => title[0] + title[1..].ToLower();
 }

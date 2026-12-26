@@ -5,6 +5,10 @@ namespace Wireinput.Measuring;
 /// <param name="ShortestGapMs">The shortest time between letting go and pressing again. Null while there's none.</param>
 public readonly record struct ClickResult(int Code, bool IsDown, int Presses, int Bounces, double? ShortestGapMs);
 
+/// <summary>One press of a button or key.</summary>
+/// <param name="Released">Null while it's still held.</param>
+public readonly record struct Press(int Code, long Pressed, long? Released);
+
 /// <summary>Watches buttons and keys for switches that bounce: one press that arrives as two.</summary>
 public sealed class ClickAnalyzer
 {
@@ -27,6 +31,9 @@ public sealed class ClickAnalyzer
 
     /// <summary>The most keys held down at the same time.</summary>
     public int MostAtOnce { get; private set; }
+
+    /// <summary>The newest press.</summary>
+    public Press? Last { get; private set; }
 
     public int Presses => _buttons.Values.Sum(button => button.Presses);
     public int Bounces => _buttons.Values.Sum(button => button.Bounces);
@@ -55,10 +62,12 @@ public sealed class ClickAnalyzer
             }
             button.Presses++;
             MostAtOnce = Math.Max(MostAtOnce, ++_down);
+            Last = new Press(code, time, null);
         }
         else
         {
             _down--;
+            if (Last is { } last && last.Code == code) Last = last with { Released = time };
         }
         button.IsDown = isDown;
         button.Changed = time;
@@ -72,6 +81,7 @@ public sealed class ClickAnalyzer
             button.IsDown = false;
             button.Changed = -1;
         }
+        if (Last is { Released: null }) Last = null;
         _down = 0;
     }
 
@@ -79,5 +89,6 @@ public sealed class ClickAnalyzer
     {
         _buttons.Clear();
         _down = MostAtOnce = 0;
+        Last = null;
     }
 }

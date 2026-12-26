@@ -41,7 +41,12 @@ public sealed class KeyboardView : Control
     /// <summary>The user's own layout has another letter on this key.</summary>
     public void Learn(int code, string label) => _labels[code] = label;
 
-    public string NameOf(int code) => _labels.GetValueOrDefault(code) is { Length: > 0 } label ? label : code == Keys.Space ? "Space" : $"#{code}";
+    public string NameOf(int code) => Find(_labels, code);
+
+    /// <summary>The name of a key where nothing is known about the user's own layout.</summary>
+    public static string PrintedOn(int code) => Find(Labels, code);
+
+    private static string Find(Dictionary<int, string> labels, int code) => labels.GetValueOrDefault(code) is { Length: > 0 } label ? label : code == Keys.Space ? "Space" : $"#{code}";
 
     public override void Render(DrawingContext context)
     {
@@ -155,6 +160,7 @@ public sealed class KeyboardView : Control
         Row(75, "456");
         Row(79, "1230");
         for (int i = 0; i < 9; i++) labels[Keys.F1 + i] = $"F{i + 1}";
+        for (int i = 0; i < 12; i++) labels[Keys.F13 + i] = $"F{i + 13}";
         return labels;
     }
 }

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Wireinput.Measuring;
 
 namespace Wireinput;
 
@@ -12,6 +13,7 @@ public static class Texts
 
     // The window
     public static string Mouse => Pick("Mouse", "Egér");
+    public static string PollingRate => "Polling rate";
     public static string Keyboard => Pick("Keyboard", "Billentyűzet");
     public static string Gamepad => Pick("Gamepad", "Kontroller");
     public static string Start => Pick("Start Capture", "Indítás");
@@ -28,9 +30,10 @@ public static class Texts
     public static string NoMouse => Pick("Plug in a mouse", "Csatlakoztass egy egeret");
     public static string NoKeyboard => Pick("Plug in a keyboard", "Csatlakoztass egy billentyűzetet");
     public static string NoGamepad => Pick("Plug in a gamepad", "Csatlakoztass egy kontrollert");
-    public static string MouseReady => Pick("Start, then move your mouse", "Indítsd el, és mozgasd az egeret");
-    public static string MouseMoving => Pick("Move your mouse in fast circles", "Körözz gyorsan az egérrel");
-    public static string KeyboardReady => Pick("Start, then press every key", "Indítsd el, és nyomj meg minden billentyűt");
+    public static string MouseReady => Pick("Start, then try everything", "Indítsd el, és próbálj ki mindent");
+    public static string RateReady => Pick("Start, then move your mouse", "Indítsd el, és mozgasd az egeret");
+    public static string RateMoving => Pick("Move your mouse in fast circles", "Körözz gyorsan az egérrel");
+    public static string KeyboardReady => Pick("Start, then press every key", "Indítsd el, és nyomj meg mindent");
     public static string KeyboardMoving => Pick("Press every key once", "Nyomj meg minden billentyűt");
     public static string GamepadReady => Pick("Start, then move the sticks", "Indítsd el, és mozgasd a karokat");
     public static string GamepadMoving => Pick("Turn both sticks all around", "Forgasd körbe a karokat");
@@ -61,12 +64,11 @@ public static class Texts
     public static string Max => "MAX";
     public static string Min => "MIN";
     public static string OnTime => Pick("ON TIME", "IDŐBEN");
-    public static string PollingRate => Pick("polling rate", "lekérdezés");
     public static string LastSeconds => Pick("last 10 seconds", "utolsó 10 másodperc");
     public static string PeakObserved => Pick("peak observed", "legtöbb");
     public static string LowestObserved => Pick("lowest observed", "legkevesebb");
     public static string ReportsOnTime => Pick("of the reports", "a jelentésekből");
-    public static string LiveRate => Pick("LIVE POLLING RATE", "LEKÉRDEZÉS ÉLŐBEN");
+    public static string LiveRate => Pick("LIVE POLLING RATE", "POLLING RATE ÉLŐBEN");
     public static string Distribution => Pick("TIME BETWEEN REPORTS", "KÉT JELENTÉS KÖZTI IDŐ");
 
     // The mouse
@@ -74,9 +76,15 @@ public static class Texts
     public static string Sensitivity => Pick("REAL SENSITIVITY", "VALÓDI ÉRZÉKENYSÉG");
     public static string Result => Pick("RESULT", "EREDMÉNY");
     public static string Wheel => Pick("Wheel", "Görgő");
+    public static string Sideways => Pick("Sideways", "Oldalra");
+    public static string WheelSideways => Pick("Wheel sideways", "Görgő oldalra");
     public static string WheelSteps(int up, int down) => $"↑ {up}   ↓ {down}";
+    public static string WheelStepsSideways(int left, int right) => $"← {left}   → {right}";
     public static string WrongWay(int count) => Pick($"{count} the wrong way", $"{count} visszaugrás");
     public static string Bounced(int count) => Pick($"{count} bounced", $"{count} pattogott");
+    public static string Held(string time) => Pick($"held for {time}", $"{time}-ig nyomva");
+    public static string Movement => Pick("MOVEMENT", "MOZGÁS");
+    public static string DrawCircles => Pick("Draw circles. With a good sensor, the line is smooth.", "Rajzolj köröket. Ha jó az érzékelő, sima a vonal.");
     public static string CpiHelp => Pick("Put the mouse at the start of a ruler. Press Measure, and move it straight along.", "Tedd az egeret egy vonalzó elejéhez. Nyomd meg a Mérést, és told végig egyenesen.");
     public static string CpiMoving => Pick("Move it straight along the ruler, then press Enter.", "Told végig a vonalzón, aztán nyomj Entert.");
     public static string Measure => Pick("Measure", "Mérés");
@@ -91,6 +99,29 @@ public static class Texts
         3 => Pick("Back", "Vissza"),
         4 => Pick("Forward", "Előre"),
         var other => Pick($"Button {other + 1}", $"{other + 1}. gomb"),
+    };
+
+    /// <summary>What to do next. Whatever is missing on the mouse, or broken, stays there.</summary>
+    public static string Try(MousePart part) => part switch
+    {
+        MousePart.Left => Pick("Press the left button", "Nyomd meg a bal gombot"),
+        MousePart.Right => Pick("Press the right button", "Nyomd meg a jobb gombot"),
+        MousePart.Middle => Pick("Click the wheel", "Kattints a görgővel"),
+        MousePart.WheelUp => Pick("Turn the wheel up", "Görgess felfelé"),
+        MousePart.WheelDown => Pick("Turn the wheel down", "Görgess lefelé"),
+        MousePart.Movement => Pick("Move the mouse onto the picture", "Vidd az egeret a képre"),
+        _ => Pick("Now the side buttons, if it has any", "Most az oldalsó gombok, ha vannak"),
+    };
+
+    public static string NameOf(MousePart part) => part switch
+    {
+        MousePart.Movement => Pick("Movement", "Mozgás"),
+        MousePart.Left => MouseButton(Input.Keys.FirstMouseButton),
+        MousePart.Right => MouseButton(Input.Keys.FirstMouseButton + 1),
+        MousePart.Middle => MouseButton(Input.Keys.FirstMouseButton + 2),
+        MousePart.WheelUp => $"{Wheel} ↑",
+        MousePart.WheelDown => $"{Wheel} ↓",
+        _ => throw new ArgumentOutOfRangeException(nameof(part), "Nobody can say that side buttons are missing."),
     };
 
     // The keyboard
@@ -124,6 +155,28 @@ public static class Texts
     };
 
     // What it means
+    public static string EverythingWorks => Pick("Everything works", "Minden működik");
+    public static string NotAllTried => Pick("Not everything was tried", "Nem próbáltál ki mindent");
+    public static string WornButtons(List<string> names) => names.Count switch
+    {
+        1 => Pick($"Worn button: {names[0]}", $"Kopott gomb: {names[0]}"),
+        <= 3 => Pick($"Worn buttons: {string.Join(", ", names)}", $"Kopott gomb: {string.Join(", ", names)}"),
+        var count => Pick($"{count} worn buttons", $"{count} kopott gomb"),
+    };
+    public static string WornWheel => Pick("The wheel jumps back", "A görgő visszaugrik");
+    public static string NothingCameFrom(string names) => Pick($"Nothing came from: {names}", $"Innen nem jött semmi: {names}");
+    public static string HowToRead => Pick(
+        "What works turns green. If you tried something and it didn't, it's broken.",
+        "Ami működik, zöldre vált. Ha kipróbáltál valamit, és nem lett zöld, az rossz.");
+    public static string AllArrives => Pick(
+        "The left, right and middle button, the wheel and the movement work.",
+        "A bal, a jobb és a középső gomb, a görgő és a mozgás is működik.");
+    public static string TestLonger => Pick(
+        "A worn part only fails now and then. To find out, click 20 times, and turn the wheel for a while.",
+        "Ami kopik, csak néha hibázik. Hogy kiderüljön, kattints húszat, és tekerd egy ideig a görgőt.");
+    public static string MoveFast => Pick(
+        "Move fast: a slow hand leaves gaps that aren't the fault of the mouse.",
+        "Mozgasd gyorsan: a lassú kéz szüneteket hagy, amikről az egér nem tehet.");
     public static string RateTitle(int hertz, bool isSteady) => isSteady ? Pick($"{hertz} Hz, steady", $"{hertz} Hz, egyenletes") : Pick($"{hertz} Hz, but not steady", $"{hertz} Hz, de nem egyenletes");
     public static string RateGood(int hertz, string percent) => Pick($"It reports {hertz} times a second, and {percent} of the reports come on time.", $"Másodpercenként {hertz}-szer jelent, és a jelentések {percent}-a időben jön.");
     public static string RateBad(int hertz, string percent) => Pick(

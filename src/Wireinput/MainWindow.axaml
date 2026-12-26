@@ -17,6 +17,7 @@
             <Border Grid.Column="1" Background="{StaticResource Card}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="9" Padding="3">
                 <StackPanel Orientation="Horizontal" Spacing="3">
                     <RadioButton x:Name="rbMouse"    Classes="Test" GroupName="test" Content="{x:Static local:Texts.Mouse}" IsChecked="True" IsCheckedChanged="Test_Changed"/>
+                    <RadioButton x:Name="rbRate"     Classes="Test" GroupName="test" Content="{x:Static local:Texts.PollingRate}" IsCheckedChanged="Test_Changed"/>
                     <RadioButton x:Name="rbKeyboard" Classes="Test" GroupName="test" Content="{x:Static local:Texts.Keyboard}" IsCheckedChanged="Test_Changed"/>
                     <RadioButton x:Name="rbGamepad"  Classes="Test" GroupName="test" Content="{x:Static local:Texts.Gamepad}" IsCheckedChanged="Test_Changed"/>
                 </StackPanel>

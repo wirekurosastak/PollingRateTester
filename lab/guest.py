@@ -76,11 +76,15 @@ def scenario_missed():
 
 
 def scenario_buttons():
-    """A worn button and a worn wheel."""
+    """A worn button, all the others, and a worn wheel."""
     with FakeDevice("clicks", "30", "7"):
-        button = measure("Lab Mouse", 7)["buttons"][0]
-    check("7 of 30 clicks bounced", (button["code"], button["presses"], button["bounces"]) == (0x110, 37, 7), button)
-    check("after 6 ms", abs(button["shortestGapMs"] - 6) < 0.5, button["shortestGapMs"])
+        buttons = {button["code"]: button for button in measure("Lab Mouse", 8)["buttons"]}
+    left = buttons.pop(0x110)
+    check("7 of 30 clicks bounced", (left["presses"], left["bounces"]) == (37, 7), left)
+    check("after 6 ms", abs(left["shortestGapMs"] - 6) < 0.5, left["shortestGapMs"])
+    # Right, middle, back, forward, and a macro button that sends F13
+    others = {code: (button["presses"], button["bounces"]) for code, button in buttons.items()}
+    check("every other button arrived once", others == dict.fromkeys((0x111, 0x112, 0x113, 0x114, 183), (1, 0)), others)
     with FakeDevice("wheel", "90", "4"):
         wheel = measure("Lab Mouse", 6.5)["wheel"]
     check("the wheel jumped back 4 times, and was tilted", wheel == {"up": 4, "down": 86, "wrongWay": 4, "left": 3, "right": 2}, wheel)
@@ -173,7 +177,7 @@ def scenario_permission():
 
 
 def scenario_window():
-    """The window itself: a click on Start, a mouse that moves, and the result on the screen."""
+    """The window itself: a click on Start, a mouse that moves, one that clicks, and the results on the screen."""
     os.environ.update(DISPLAY=":1", HOME="/root", LIBGL_ALWAYS_SOFTWARE="1", LANG="C.UTF-8", XDG_RUNTIME_DIR="/run")
     screen = subprocess.Popen(["Xvfb", ":1", "-screen", "0", "1000x760x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1)
@@ -206,19 +210,35 @@ def scenario_window():
         click(911, 107)
         # A key press must not stop the window from drawing.
         run("xdotool", "key", "a")
-        time.sleep(7)
-        look("2-measuring")
+        time.sleep(5)
+        look("2-moving")
+        # The polling rate has a page of its own, but it's the same test.
+        click(724, 40)
+        time.sleep(3)
+        look("3-rate")
         text = results()
         check("the rate is on the screen", "8000 Hz" in text and "Lab Mouse" in text, text.strip().replace("\n", " | "))
         click(911, 107)
         busy = float(run("ps", "-o", "%cpu=", "-p", str(app.pid)).stdout)
         check("it's still running, and not too busy", app.poll() is None, f"{busy} % of a processor, all drawing done without a graphics card")
-        app.terminate()
+
+    # The next mouse is plugged in while the window is open. It begins to click after 3 seconds.
+    with FakeDevice("clicks", "30", "7"):
+        click(630, 40)
+        click(807, 107)
+        click(911, 107)
+        time.sleep(6)
+        look("4-buttons")
+        clicked = results()
+    arrived = [line for line in clicked.splitlines() if "bounced" in line and not line.startswith("-")]
+    check("the buttons are on the screen", arrived == ["F13: 1, 0 bounced", "Left: 37, 7 bounced", *(f"{name}: 1, 0 bounced" for name in ("Right", "Middle", "Back", "Forward"))], arrived)
+    check("what didn't arrive is mentioned", "Nothing came from: Movement, Wheel ↑, Wheel ↓" in clicked)
+    app.terminate()
     # The kernel only keeps 5 ms of this mouse. On a computer of its own, nothing should get lost. On a shared one, like those
     # of GitHub, the reading thread sometimes has to wait longer than that. Then the window says so and leaves the gap out, so
     # the rate above is still right. More than now and then would be a mistake in Wireinput.
     lost = int(match[1]) if (match := re.search(r"lost some reports (\d+)×", text)) else 0
-    check("hardly anything got lost while it was drawing", lost <= 3, f"{lost} times in 8 s. The machine itself stood still {mouse.played['stops']} times, for {mouse.played['longestStopMs']} ms at most")
+    check("hardly anything got lost while it was drawing", lost <= 3, f"{lost} times in 10 s. The machine itself stood still {mouse.played['stops']} times, for {mouse.played['longestStopMs']} ms at most")
     screen.kill()
     problems = [line for line in (OUT / "window-app.log").read_text().splitlines() if "xception" in line]
     check("the program has nothing to complain about", not problems, problems[:3])

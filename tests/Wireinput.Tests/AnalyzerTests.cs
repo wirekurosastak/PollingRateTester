@@ -89,7 +89,34 @@ public class AnalyzerTests
         Assert.Equal((0, 1), (_clicks.Bounces, _clicks.MostAtOnce));
     }
 
+    [Fact]
+    public void The_newest_press_is_known_while_it_is_held()
+    {
+        _clicks.Add(1000, Left, true);
+        Assert.Equal(new Press(Left, 1000, null), _clicks.Last);
+        _clicks.Add(2000, Right, true);
+        // Letting go of the older one says nothing about the newer one.
+        _clicks.Add(5000, Left, false);
+        Assert.Equal(new Press(Right, 2000, null), _clicks.Last);
+        _clicks.Add(86_000, Right, false);
+        Assert.Equal(new Press(Right, 2000, 86_000), _clicks.Last);
+        // When it let go was lost, so nobody knows how long it was held.
+        _clicks.Add(90_000, Left, true);
+        _clicks.Interrupt();
+        Assert.Null(_clicks.Last);
+    }
+
     // ── The wheel ──
+
+    [Fact]
+    public void A_jump_the_wrong_way_does_not_show_that_a_direction_works()
+    {
+        var wheel = new WheelAnalyzer();
+        foreach (int step in (int[])[-1, -1, 1, -1, -1]) wheel.Add(_time += 40_000, step);
+        Assert.Equal((false, true), (wheel.WorksUp, wheel.WorksDown));
+        wheel.Add(_time += 2_000_000, 1);
+        Assert.Equal((true, true), (wheel.WorksUp, wheel.WorksDown));
+    }
 
     [Fact]
     public void Steps_to_the_side_are_counted_apart()
@@ -115,6 +142,30 @@ public class AnalyzerTests
         // One step back and forth, but slowly
         foreach (int step in (int[])[1, -1, 1]) wheel.Add(_time += 400_000, step);
         Assert.Equal(0, wheel.WrongWay);
+    }
+
+    // ── The way of the mouse ──
+
+    [Fact]
+    public void The_trail_keeps_every_report_of_the_last_two_seconds()
+    {
+        var trail = new Trail();
+        for (int i = 0; i < 24_000; i++) trail.Add(_time += 125, 2, -1);
+        Assert.Equal(Trail.Length / 125 + 1, trail.Points.Count);
+        Assert.Equal((48_000, -24_000), (trail.Points.Last().X, trail.Points.Last().Y));
+        Assert.Equal(72_000, trail.Distance);
+    }
+
+    [Fact]
+    public void A_trail_stays_until_the_next_movement_begins()
+    {
+        var trail = new Trail();
+        for (int i = 0; i < 100; i++) trail.Add(_time += 1000, 3, 0);
+        // A slow hand has gaps, too.
+        trail.Add(_time += 400_000, 3, 0);
+        Assert.Equal(101, trail.Points.Count);
+        trail.Add(_time += 5_000_000, 3, 0);
+        Assert.Equal(102 * 3, trail.Points.Single().X);
     }
 
     // ── Sensitivity ──

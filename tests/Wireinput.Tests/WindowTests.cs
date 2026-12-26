@@ -14,6 +14,7 @@ using Avalonia.VisualTree;
 using Wireinput.Controls;
 using Wireinput.Input;
 using Wireinput.Measuring;
+using Wireinput.Pages;
 
 [assembly: AvaloniaTestApplication(typeof(Wireinput.Tests.TestApp))]
 [assembly: CollectionBehavior(DisableTestParallelization = true)]
@@ -70,20 +71,24 @@ internal sealed class FakeSource : IInputSource
 
     public void Add(long time, InputEventKind kind, int first, int second = 0) => Queue.Add(new InputEvent(time, kind, first, second));
 
-    /// <summary>Moves a mouse for some seconds until now.</summary>
+    /// <summary>Moves a mouse in loops for some seconds until now.</summary>
     public void Move(double hertz, double seconds, double missed = 0)
     {
         var random = new Random(1);
         long now = InputEvent.Now;
         for (int i = (int)(hertz * seconds); i >= 0; i--)
         {
-            if (random.NextDouble() >= missed) Add(now - (long)(i * 1e6 / hertz) + random.Next(-6, 6), InputEventKind.Move, 12, 9);
+            double angle = i / hertz * 9;
+            if (random.NextDouble() >= missed)
+                Add(now - (long)(i * 1e6 / hertz) + random.Next(-6, 6), InputEventKind.Move, (int)(16 * Math.Cos(angle) + 5 * Math.Cos(angle * 0.37)) | 1, (int)(12 * Math.Sin(angle)) | 2);
         }
     }
 
+    private long _lastClick;
+
     public void Click(int code, int times, int bounces = 0)
     {
-        long time = InputEvent.Now - 30_000_000;
+        long time = Math.Max(InputEvent.Now - 30_000_000, _lastClick);
         for (int i = 0; i < times; i++)
         {
             Add(time, InputEventKind.Button, code, 1);
@@ -95,6 +100,7 @@ internal sealed class FakeSource : IInputSource
             Add(time += 60_000, InputEventKind.Button, code);
             time += 150_000;
         }
+        _lastClick = time;
     }
 }
 
@@ -184,9 +190,104 @@ public class WindowTests
     // ── What everybody does ──
 
     [AvaloniaFact]
+    public void The_mouse_test_asks_for_one_thing_after_the_other()
+    {
+        MainWindow window = Open();
+        Assert.Equal("Start, then try everything", Title(window));
+        Press(window, "btnStart");
+        FakeSource source = _system.Source!;
+        void Expect(string title)
+        {
+            Settle(window);
+            Assert.Equal(title, Title(window));
+        }
+
+        // Whoever has just clicked Start is still on that button. Another click there would end the test.
+        Expect("Move the mouse onto the picture");
+        // A click moves the mouse a little, too. That's not enough.
+        source.Add(InputEvent.Now, InputEventKind.Move, 3, -2);
+        Expect("Move the mouse onto the picture");
+        source.Move(1000, 0.2);
+        Expect("Press the left button");
+        Picture(window, "mouse-asks-en-1000");
+        // The order is only a suggestion.
+        source.Click(Keys.FirstMouseButton + 1, 1);
+        Expect("Press the left button");
+        source.Click(Keys.FirstMouseButton, 1);
+        Expect("Click the wheel");
+        source.Click(Keys.FirstMouseButton + 2, 1);
+        Expect("Turn the wheel up");
+        source.Add(1_000_000, InputEventKind.Wheel, 3);
+        Expect("Turn the wheel down");
+        source.Add(9_000_000, InputEventKind.Wheel, -2);
+        Expect("Now the side buttons, if it has any");
+        source.Click(Keys.FirstMouseButton + 3, 1);
+        source.Click(Keys.FirstMouseButton + 4, 1);
+        Expect("Everything works");
+        Assert.Contains("the wheel and the movement work", Findings(window));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void A_button_that_never_arrives_is_mentioned()
+    {
+        MainWindow window = Open();
+        Press(window, "btnStart");
+        _system.Source!.Click(Keys.FirstMouseButton, 2);
+        _system.Source.Click(Keys.FirstMouseButton + 1, 2);
+        _system.Source.Move(1000, 0.2);
+        // The wheel only turns down. A jump the wrong way doesn't show that it could turn up.
+        for (int i = 0; i < 60; i++) _system.Source.Add(i * 40_000, InputEventKind.Wheel, i == 30 ? 1 : -1);
+        Settle(window);
+        Assert.Equal("Click the wheel", Title(window));
+        Assert.Contains("Nothing came from: Middle, Wheel ↑", Find<MousePage>(window, "mousePage").Report);
+        window.Close();
+
+        window = Open();
+        Press(window, "btnStart");
+        _system.Source!.Click(Keys.FirstMouseButton, 2);
+        Settle(window);
+        Press(window, "btnStart");
+        Assert.Equal("Not everything was tried", Title(window));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void Buttons_that_send_keys_have_names()
+    {
+        MainWindow window = Open();
+        Press(window, "btnStart");
+        foreach (int code in (int[])[30, Keys.F13, Keys.FirstMouseButton + 5]) _system.Source!.Click(code, 2);
+        _system.Source!.Add(InputEvent.Now, InputEventKind.WheelSideways, -4);
+        Settle(window);
+        Assert.Equal(["A: 2, 0 bounced", "F13: 2, 0 bounced", "Button 6: 2, 0 bounced", "Wheel sideways: ← 4   → 0"], Find<MousePage>(window, "mousePage").Report.Take(4));
+        Assert.Equal(["A  2", "F13  2", "Button 6  2"], Find<ButtonChips>(window, "others").GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
+        window.Close();
+    }
+
+    [AvaloniaFact]
+    public void The_polling_rate_belongs_to_the_same_test()
+    {
+        MainWindow window = Open();
+        Press(window, "btnStart");
+        FakeSource source = _system.Source!;
+        source.Click(Keys.FirstMouseButton, 3);
+        source.Move(1000, 3);
+        Go(window, "rbRate");
+        Assert.False(source.IsClosed);
+        Assert.Equal(("1000 Hz, steady", "Capturing", "1000"), (Title(window), Status(window), Find<StatCard>(window, "average").Value));
+        Go(window, "rbMouse");
+        Assert.False(source.IsClosed);
+        Assert.Equal("Press the right button", Title(window));
+        Assert.Contains("Left: 3, 0 bounced", Find<MousePage>(window, "mousePage").Report);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void A_good_mouse_is_measured()
     {
         MainWindow window = Open();
+        Go(window, "rbRate");
         Assert.Equal("Start, then move your mouse", Title(window));
         Press(window, "btnStart");
         Assert.Equal(("mouse", "Capturing", "Move your mouse in fast circles"), (_system.Opened, Status(window), Title(window)));
@@ -205,7 +306,8 @@ public class WindowTests
         Assert.Equal(("Paused", "1000 Hz, steady"), (Status(window), Title(window)));
 
         Press(window, "btnReset");
-        Assert.Equal(("Start, then move your mouse", ""), (Title(window), Findings(window)));
+        Assert.Equal("Start, then move your mouse", Title(window));
+        Assert.Equal(Texts.MoveFast, Findings(window));
         window.Close();
     }
 
@@ -219,8 +321,13 @@ public class WindowTests
         for (int i = 0; i < 60; i++) _system.Source.Add(i * 40_000, InputEventKind.Wheel, i is 20 or 40 ? 1 : -1);
         Settle(window);
 
+        // Everything that's wrong with the mouse is on its first page, and so is a bad rate.
+        Assert.Matches(@"Left: bounced 3×, once after only 6[.,]2 ms.*The wheel jumped back 2× in 60 steps.*It's set to 1000 reports a second, but only", Findings(window));
+        Go(window, "rbRate");
         Assert.Equal("1000 Hz, but not steady", Title(window));
-        Assert.Matches(@"Left: bounced 3×, once after only 6[.,]2 ms.*The wheel jumped back 2× in 60 steps", Findings(window));
+        Go(window, "rbMouse");
+        Press(window, "btnStart");
+        Assert.Equal("Worn button: Left", Title(window));
         window.Close();
     }
 
@@ -337,6 +444,7 @@ public class WindowTests
     public void Unplugging_ends_the_test_and_keeps_the_results()
     {
         MainWindow window = Open();
+        Go(window, "rbRate");
         Press(window, "btnStart");
         _system.Source!.Move(1000, 3);
         Settle(window);
@@ -345,7 +453,7 @@ public class WindowTests
         _system.Change();
         Settle(window);
         Assert.Equal(("The device was unplugged", "Plug in a mouse"), (Status(window), Title(window)));
-        Assert.Contains("1000 times a second", Findings(window));
+        Assert.Contains("Reports: 3,001", Find<TextBlock>(window, "tbDetails").Text);
         Assert.False(Find<Button>(window, "btnStart").IsEnabled);
         window.Close();
     }
@@ -379,6 +487,7 @@ public class WindowTests
     public void Lost_reports_are_mentioned()
     {
         MainWindow window = Open();
+        Go(window, "rbRate");
         Press(window, "btnStart");
         _system.Source!.Move(1000, 2);
         _system.Source.Add(InputEvent.Now, InputEventKind.Lost, 0);
@@ -404,12 +513,27 @@ public class WindowTests
         _system.Source!.Move(1000, 7, missed: 0.004);
         _system.Source.Click(Keys.FirstMouseButton, 25, bounces: 3);
         _system.Source.Click(Keys.FirstMouseButton + 1, 6);
+        _system.Source.Click(Keys.FirstMouseButton + 3, 2);
         for (int i = 0; i < 60; i++) _system.Source.Add(i * 40_000, InputEventKind.Wheel, i is 20 or 40 ? 1 : -1);
+        _system.Source.Add(InputEvent.Now - 240_000, InputEventKind.Button, Keys.FirstMouseButton + 1, 1);
         Settle(window);
+        Picture(window, $"mouse-{where}");
+        Go(window, "rbRate");
         // One more moment, so that the picture shows it moving
         _system.Source.Move(1000, 0.35);
         Settle(window);
-        Picture(window, $"mouse-{where}");
+        Picture(window, $"rate-{where}");
+
+        // The most that can be on the picture: everything bounced, and there are more buttons than usual.
+        Go(window, "rbMouse");
+        foreach (int code in (int[])[.. Enumerable.Range(Keys.FirstMouseButton, 6), Keys.F13, 30]) _system.Source.Click(code, 150, bounces: 12);
+        for (int i = 0; i < 1200; i++) _system.Source.Add(i * 40_000, InputEventKind.Wheel, i % 30 == 20 ? 1 : i < 600 ? -1 : 2);
+        _system.Source.Add(InputEvent.Now, InputEventKind.WheelSideways, -14);
+        _system.Source.Add(InputEvent.Now, InputEventKind.WheelSideways, 12);
+        Settle(window);
+        Picture(window, $"mouse-full-{where}");
+        Press(window, "btnStart");
+        Picture(window, $"mouse-over-{where}");
 
         Go(window, "rbKeyboard");
         Press(window, "btnStart");
@@ -451,6 +575,30 @@ public class WindowTests
             for (int i = 0; i < 3000; i++) new TextLayout($"{i} other words", Typeface.Default, 13, Brushes.White).Dispose();
             GC.Collect();
             Assert.Equal(before, Pixels());
+        }
+        window.Close();
+    }
+
+    /// <summary>A title that needs a second line pushes everything below it down, in the middle of a test.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Titles_fit_on_one_line_in_the_smallest_window(bool hungarian)
+    {
+        MainWindow window = Open(hungarian, 880, 680);
+        TextBlock title = Find<TextBlock>(window, "tbTitle");
+        string longest = Texts.MouseButton(Keys.FirstMouseButton + 2);
+        string[] titles =
+        [
+            Texts.MouseReady, Texts.RateReady, Texts.RateMoving, Texts.KeyboardReady, Texts.KeyboardMoving, Texts.GamepadReady, Texts.GamepadMoving,
+            Texts.NoMouse, Texts.NoKeyboard, Texts.NoGamepad, .. Enum.GetValues<MousePart>().Select(Texts.Try), Texts.EverythingWorks, Texts.NotAllTried,
+            Texts.WornWheel, Texts.WornButtons([longest, longest]), Texts.WornButtons([longest, longest, longest, longest]), Texts.RateTitle(8000, false),
+        ];
+        foreach (string text in titles)
+        {
+            title.Text = text;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(title.TextLayout.TextLines.Count == 1, $"\"{text}\" needs a second line");
         }
         window.Close();
     }

@@ -19,8 +19,8 @@ src/Wireinput
     Windows      Raw Input
     Linux        evdev, and how a device is opened after the password question
     Gamepads.cs  SDL, the same on both
-  Pages          the three tests
-  Controls       graph, histogram, keyboard, stick
+  Pages          the tests. Mouse and polling rate are two views of the same one
+  Controls       mouse, trail, graph, histogram, keyboard, stick
   Texts.cs       everything it says, in English and Hungarian
 ```
 

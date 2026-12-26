@@ -112,7 +112,7 @@
         <Setter Property="MinHeight"    Value="36"/>
     </Style>
 
-    <!-- The three tests -->
+    <!-- The tests -->
     <Style Selector="RadioButton.Test">
         <Setter Property="Theme"      Value="{StaticResource {x:Type ToggleButton}}"/>
         <Setter Property="Background" Value="Transparent"/>

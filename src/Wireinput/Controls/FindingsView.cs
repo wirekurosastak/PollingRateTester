@@ -6,7 +6,8 @@ using Avalonia.Media;
 
 namespace Wireinput.Controls;
 
-public enum FindingLevel { Good, Notice, Bad }
+/// <summary>A tip isn't a result. It says how to go on.</summary>
+public enum FindingLevel { Tip, Good, Notice, Bad }
 
 /// <summary>One thing the test found out, in words.</summary>
 public readonly record struct Finding(FindingLevel Level, string Text);
@@ -31,15 +32,16 @@ public sealed class FindingsView : StackPanel
         {
             var (dot, text) = _lines[i];
             Finding finding = findings[i];
-            dot.Fill = finding.Level switch { FindingLevel.Good => Palette.Green, FindingLevel.Notice => Palette.Orange, _ => Palette.Red };
+            dot.Fill = finding.Level switch { FindingLevel.Tip => Palette.Line, FindingLevel.Good => Palette.Green, FindingLevel.Notice => Palette.Orange, _ => Palette.Red };
             text.Text = finding.Text;
+            text.Foreground = finding.Level == FindingLevel.Tip ? Palette.Faint : Palette.Ink;
         }
     }
 
     private void AddLine()
     {
         var dot = new Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 5, 9, 0), VerticalAlignment = VerticalAlignment.Top };
-        var text = new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap, Foreground = Palette.Ink };
+        var text = new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap };
         DockPanel.SetDock(dot, Dock.Left);
         Children.Add(new DockPanel { Children = { dot, text } });
         _lines.Add((dot, text));

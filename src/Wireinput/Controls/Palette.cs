@@ -11,7 +11,7 @@ internal static class Palette
 
     public static readonly IImmutableSolidColorBrush
         Ink = Solid(232, 232, 255), Faint = Solid(128, 128, 172), Line = Solid(42, 42, 69), Card = Solid(19, 19, 30), Key = Solid(26, 26, 46),
-        Dark = Solid(13, 13, 18), Cyan = Solid(0, 229, 255), Green = Solid(0, 230, 118), Orange = Solid(255, 138, 51), Red = Solid(255, 82, 112);
+        Dark = Solid(13, 13, 18), Cyan = Solid(0, 229, 255), Purple = Solid(124, 77, 255), Green = Solid(0, 230, 118), Orange = Solid(255, 138, 51), Red = Solid(255, 82, 112);
 
     public static readonly IPen Grid = new ImmutablePen(new ImmutableSolidColorBrush(Color.FromArgb(60, 110, 110, 154)), 1, new ImmutableDashStyle([4, 4], 0));
 

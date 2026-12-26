@@ -1,7 +1,7 @@
 // Plays a device whose behaviour is known exactly, so that the lab can compare it with what Wireinput measures.
 //
 //   fakedevice mouse <hertz> <seconds> [missed]    moves fast; `missed` of 100 reports don't come
-//   fakedevice clicks <presses> <bounces>          clicks, and some clicks bounce after 6 ms
+//   fakedevice clicks <presses> <bounces>          clicks, and some clicks bounce after 6 ms. Then every other button once
 //   fakedevice wheel <steps> <jumps>               scrolls down, with single steps up. Then 3 steps left and 2 right
 //   fakedevice gamepad                             a drifting left stick, a good right one, both turned around
 //   fakedevice hid <file> <seconds>                writes reports to a USB gadget as fast as the computer takes them
@@ -162,7 +162,13 @@ void mouse(double hertz, double seconds, int missed)
 
 void clicks(int presses, int bounces)
 {
-    const Device device("Lab Mouse", {{EV_KEY, BTN_LEFT}, {EV_KEY, BTN_RIGHT}, {EV_REL, REL_X}, {EV_REL, REL_Y}});
+    // The last one is a macro button. They send keys.
+    const std::vector<int> others = {BTN_RIGHT, BTN_MIDDLE, BTN_SIDE, BTN_EXTRA, KEY_F13};
+    std::vector<std::pair<int, int>> codes = {{EV_KEY, BTN_LEFT}, {EV_REL, REL_X}, {EV_REL, REL_Y}};
+    for (const int button : others) {
+        codes.emplace_back(EV_KEY, button);
+    }
+    const Device device("Lab Mouse", codes);
     Clock clock;
     for (int i = 0; i < presses; ++i) {
         clock.wait(80'000);
@@ -175,6 +181,12 @@ void clicks(int presses, int bounces)
             clock.wait(30'000);
         }
         device.report({Device::event(EV_KEY, BTN_LEFT, 0)});
+    }
+    for (const int button : others) {
+        for (const int isDown : {1, 0}) {
+            clock.wait(50'000);
+            device.report({Device::event(EV_KEY, button, isDown)});
+        }
     }
 }
 

@@ -2,6 +2,7 @@
 //
 //   play move <hertz> <seconds>
 //   play clicks <presses> <bounces>     some clicks bounce after 7 ms
+//   play buttons <number> ...           each one once, by the numbers of X11: 2 middle, 3 right, 6 and 7 tilt, 8 back, 9 forward
 //   play wheel <steps>                  down, with a single step up in the middle
 //   play keys <keysym> ...              one after the other, by the names of X11
 
@@ -58,6 +59,10 @@ int main(int count, char **arguments)
                 press(1, 40000, 7000);
             }
             press(1, 40000, 90000);
+        }
+    } else if (!strcmp(what, "buttons")) {
+        for (int i = 2; i < count; i++) {
+            press(atoi(arguments[i]), 40000, 60000);
         }
     } else if (!strcmp(what, "wheel")) {
         for (int i = 0; i < atoi(arguments[2]); i++) {

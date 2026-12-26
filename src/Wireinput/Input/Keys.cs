@@ -14,7 +14,10 @@ public static class Keys
         LeftMeta = 125, RightMeta = 126, Menu = 127, NextTrack = 163, PlayPause = 164, PreviousTrack = 165, StopTrack = 166;
 
     /// <summary>The left one. Right, middle, back and forward follow.</summary>
-    public const int FirstMouseButton = 0x110;
+    public const int FirstMouseButton = 0x110, LastMouseButton = 0x11f;
+
+    /// <summary>The first of twelve keys that no keyboard has anymore. Macro buttons like to use them.</summary>
+    public const int F13 = 183;
 
     // The keys that came after the first keyboards. Their scan codes begin with E0.
     private static readonly Dictionary<int, int> Extended = new()

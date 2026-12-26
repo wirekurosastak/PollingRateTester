@@ -133,15 +133,18 @@ public partial class MainWindow : Window
     // ──────────────────────────────────────────────────────────────
     private void Test_Changed(object? sender, RoutedEventArgs e)
     {
-        // The first change comes while the window is still being made.
-        if (gamepadPage == null) return;
-        TestPage page = rbMouse.IsChecked == true ? mousePage : rbKeyboard.IsChecked == true ? keyboardPage : gamepadPage;
-        if (page == _page) return;
-        _page.End();
-        _page.IsVisible = false;
-        _page = page;
-        _page.IsVisible = true;
-        _message = null;
+        // The first change comes while the window is still being made. Later there are always two: one test goes, the other comes.
+        if (gamepadPage == null || sender is not RadioButton { IsChecked: true } chosen) return;
+        TestPage page = chosen == rbKeyboard ? keyboardPage : chosen == rbGamepad ? gamepadPage : mousePage;
+        mousePage.ShowsRate = chosen == rbRate;
+        if (page != _page)
+        {
+            _page.End();
+            _page.IsVisible = false;
+            _page = page;
+            _page.IsVisible = true;
+            _message = null;
+        }
         ShowDevices();
     }
 
@@ -190,7 +193,7 @@ public partial class MainWindow : Window
     private async void BtnCopy_Click(object? sender, RoutedEventArgs e)
     {
         string name = _page.DeviceName ?? Device?.Name ?? "Wireinput";
-        await CopyAsync(string.Join(Environment.NewLine, [name, .. _page.Report, "", .. _page.Findings.Select(finding => "- " + finding.Text)]));
+        await CopyAsync(string.Join(Environment.NewLine, [name, .. _page.Report, "", .. _page.Findings.Where(finding => finding.Level > FindingLevel.Tip).Select(finding => "- " + finding.Text)]));
     }
 
     private async void BtnCopyCommand_Click(object? sender, RoutedEventArgs e)
