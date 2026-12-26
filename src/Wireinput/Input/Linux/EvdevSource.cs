@@ -11,7 +11,7 @@ internal sealed unsafe class EvdevSource : IInputSource
     // From linux/input-event-codes.h and linux/input.h
     private const int TypeSync = 0, TypeKey = 1, TypeRelative = 2;
     private const int SyncReport = 0, SyncDropped = 3;
-    private const int RelativeX = 0, RelativeY = 1, RelativeWheel = 8;
+    private const int RelativeX = 0, RelativeY = 1, RelativeSideways = 6, RelativeWheel = 8;
     private const nuint Grab = 0x40044590, SetClock = 0x400445a0;
     private const int SteadyClock = 1;
 
@@ -121,7 +121,7 @@ internal sealed unsafe class EvdevSource : IInputSource
     /// <summary>What a report has said so far. It's complete with the SyncReport.</summary>
     private struct Frame
     {
-        public int X, Y, Wheel;
+        public int X, Y, Wheel, Sideways;
         public bool WasDropped;
     }
 
@@ -138,6 +138,9 @@ internal sealed unsafe class EvdevSource : IInputSource
                 break;
             case TypeRelative when item.Code == RelativeWheel:
                 frame.Wheel += item.Value;
+                break;
+            case TypeRelative when item.Code == RelativeSideways:
+                frame.Sideways += item.Value;
                 break;
             // 2 would be a repeat: the key is only held down.
             case TypeKey when item.Value is 0 or 1 && !frame.WasDropped && time >= _start:
@@ -159,6 +162,7 @@ internal sealed unsafe class EvdevSource : IInputSource
                 {
                     if (frame.X != 0 || frame.Y != 0) Queue.Add(new InputEvent(time, InputEventKind.Move, frame.X, frame.Y));
                     if (frame.Wheel != 0) Queue.Add(new InputEvent(time, InputEventKind.Wheel, frame.Wheel));
+                    if (frame.Sideways != 0) Queue.Add(new InputEvent(time, InputEventKind.WheelSideways, frame.Sideways));
                 }
                 frame = default;
                 break;

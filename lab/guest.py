@@ -82,8 +82,8 @@ def scenario_buttons():
     check("7 of 30 clicks bounced", (button["code"], button["presses"], button["bounces"]) == (0x110, 37, 7), button)
     check("after 6 ms", abs(button["shortestGapMs"] - 6) < 0.5, button["shortestGapMs"])
     with FakeDevice("wheel", "90", "4"):
-        wheel = measure("Lab Mouse", 6)["wheel"]
-    check("the wheel jumped back 4 times", wheel == {"up": 4, "down": 86, "wrongWay": 4}, wheel)
+        wheel = measure("Lab Mouse", 6.5)["wheel"]
+    check("the wheel jumped back 4 times, and was tilted", wheel == {"up": 4, "down": 86, "wrongWay": 4, "left": 3, "right": 2}, wheel)
 
 
 def scenario_gamepad():

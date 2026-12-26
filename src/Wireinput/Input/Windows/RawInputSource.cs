@@ -16,7 +16,7 @@ namespace Wireinput.Input.Windows;
 internal sealed unsafe class RawInputSource : IInputSource
 {
     private const ushort Absolute = 0x0001;
-    private const ushort ButtonWheel = 0x0400;
+    private const ushort ButtonWheel = 0x0400, ButtonSideways = 0x0800;
     private const int WheelStep = 120;
 
     /// <summary>
@@ -32,7 +32,7 @@ internal sealed unsafe class RawInputSource : IInputSource
 
     // With several mice, the first one that moves is the one that's tested.
     private nint _mouse;
-    private int _wheel, _lastX, _lastY;
+    private int _wheel, _sideways, _lastX, _lastY;
 
     public RawInputSource(DeviceKind kind)
     {
@@ -123,14 +123,17 @@ internal sealed unsafe class RawInputSource : IInputSource
             if ((mouse.usButtonFlags >> button * 2 & 1) != 0) Queue.Add(new InputEvent(time, InputEventKind.Button, Keys.FirstMouseButton + button, 1));
             if ((mouse.usButtonFlags >> button * 2 & 2) != 0) Queue.Add(new InputEvent(time, InputEventKind.Button, Keys.FirstMouseButton + button, 0));
         }
-        if ((mouse.usButtonFlags & ButtonWheel) != 0)
-        {
-            // Smooth wheels turn by parts of a step.
-            _wheel += mouse.usButtonData;
-            int steps = _wheel / WheelStep;
-            _wheel -= steps * WheelStep;
-            if (steps != 0) Queue.Add(new InputEvent(time, InputEventKind.Wheel, steps));
-        }
+        if ((mouse.usButtonFlags & ButtonWheel) != 0) Turn(InputEventKind.Wheel, ref _wheel, mouse.usButtonData, time);
+        if ((mouse.usButtonFlags & ButtonSideways) != 0) Turn(InputEventKind.WheelSideways, ref _sideways, mouse.usButtonData, time);
+    }
+
+    /// <summary>Smooth wheels turn by parts of a step. What's left of a step waits for the rest.</summary>
+    private void Turn(InputEventKind kind, ref int rest, int way, long time)
+    {
+        rest += way;
+        int steps = rest / WheelStep;
+        rest -= steps * WheelStep;
+        if (steps != 0) Queue.Add(new InputEvent(time, kind, steps));
     }
 
     private void HandleKey(in RAWKEYBOARD key, long time)

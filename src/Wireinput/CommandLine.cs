@@ -108,6 +108,9 @@ internal static class CommandLine
                     case InputEventKind.Wheel:
                         wheel.Add(item.Time, item.First);
                         break;
+                    case InputEventKind.WheelSideways:
+                        wheel.AddSideways(item.First);
+                        break;
                     case InputEventKind.Button:
                         clicks.Add(item.Time, item.First, item.Second == 1);
                         break;
@@ -135,6 +138,7 @@ internal static class CommandLine
                 : "Not enough movement to tell the rate.");
             foreach (ClickResult button in clicks.Results) Console.WriteLine($"{button.Code}: {button.Presses} presses, {button.Bounces} bounced");
             if (wheel.Up + wheel.Down > 0) Console.WriteLine($"wheel: {wheel.Up} up, {wheel.Down} down, {wheel.WrongWay} the wrong way");
+            if (wheel.Left + wheel.Right > 0) Console.WriteLine($"wheel sideways: {wheel.Left} left, {wheel.Right} right");
             return 0;
         }
 
@@ -157,7 +161,7 @@ internal static class CommandLine
             {
                 ["code"] = button.Code, ["presses"] = button.Presses, ["bounces"] = button.Bounces, ["shortestGapMs"] = button.ShortestGapMs,
             })]),
-            ["wheel"] = new JsonObject { ["up"] = wheel.Up, ["down"] = wheel.Down, ["wrongWay"] = wheel.WrongWay },
+            ["wheel"] = new JsonObject { ["up"] = wheel.Up, ["down"] = wheel.Down, ["wrongWay"] = wheel.WrongWay, ["left"] = wheel.Left, ["right"] = wheel.Right },
             ["sticks"] = new JsonArray(Describe(sticks[0]), Describe(sticks[1])),
         }.ToJsonString(Pretty));
         return 0;

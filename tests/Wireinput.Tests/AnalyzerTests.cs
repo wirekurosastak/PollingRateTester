@@ -92,6 +92,14 @@ public class AnalyzerTests
     // ── The wheel ──
 
     [Fact]
+    public void Steps_to_the_side_are_counted_apart()
+    {
+        var wheel = new WheelAnalyzer();
+        foreach (int step in (int[])[-1, -2, 1]) wheel.AddSideways(step);
+        Assert.Equal((3, 1, 0, 0, 0), (wheel.Left, wheel.Right, wheel.Up, wheel.Down, wheel.WrongWay));
+    }
+
+    [Fact]
     public void The_wheel_counts_steps_against_the_direction()
     {
         var wheel = new WheelAnalyzer();

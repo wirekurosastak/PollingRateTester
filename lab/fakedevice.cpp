@@ -2,7 +2,7 @@
 //
 //   fakedevice mouse <hertz> <seconds> [missed]    moves fast; `missed` of 100 reports don't come
 //   fakedevice clicks <presses> <bounces>          clicks, and some clicks bounce after 6 ms
-//   fakedevice wheel <steps> <jumps>               scrolls down, with single steps up
+//   fakedevice wheel <steps> <jumps>               scrolls down, with single steps up. Then 3 steps left and 2 right
 //   fakedevice gamepad                             a drifting left stick, a good right one, both turned around
 //   fakedevice hid <file> <seconds>                writes reports to a USB gadget as fast as the computer takes them
 
@@ -180,11 +180,15 @@ void clicks(int presses, int bounces)
 
 void wheel(int steps, int jumps)
 {
-    const Device device("Lab Mouse", {{EV_KEY, BTN_LEFT}, {EV_KEY, BTN_RIGHT}, {EV_REL, REL_X}, {EV_REL, REL_Y}, {EV_REL, REL_WHEEL}});
+    const Device device("Lab Mouse", {{EV_KEY, BTN_LEFT}, {EV_KEY, BTN_RIGHT}, {EV_REL, REL_X}, {EV_REL, REL_Y}, {EV_REL, REL_WHEEL}, {EV_REL, REL_HWHEEL}});
     Clock clock;
     for (int i = 0; i < steps; ++i) {
         clock.wait(30'000);
         device.report({Device::event(EV_REL, REL_WHEEL, i % 20 == 10 && i / 20 < jumps ? 1 : -1)});
+    }
+    for (const int step : {-1, -1, -1, 1, 1}) {
+        clock.wait(30'000);
+        device.report({Device::event(EV_REL, REL_HWHEEL, step)});
     }
 }
 

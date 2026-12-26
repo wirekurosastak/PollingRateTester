@@ -10,6 +10,9 @@ public enum InputEventKind : byte
     /// <summary>First: the steps of the wheel, positive is up.</summary>
     Wheel,
 
+    /// <summary>First: the steps of the wheel to the side, positive is right.</summary>
+    WheelSideways,
+
     /// <summary>First: the button or key. Second: 1 when it's pressed, 0 when it's let go.</summary>
     Button,
 
