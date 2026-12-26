@@ -150,6 +150,8 @@ public static class Texts
     public static string StickShort(string stick, string reach) => Pick($"{stick}: in one direction it only reaches {reach}. Some games never see a full run there.", $"{stick}: az egyik irányban csak {reach}-ig ér el. Van játék, amelyik arra sosem lát teljes futást.");
     public static string StickNotRound(string stick, string error) => Pick($"{stick}: its edge is {error} off a circle, so diagonals count for too much.", $"{stick}: a széle {error} eltér a körtől, ezért az átló túl sokat számít.");
     public static string StickRound(string stick, string error) => Pick($"{stick}: it reaches the whole edge, {error} off a perfect circle.", $"{stick}: a teljes szélét eléri, {error} az eltérés a tökéletes körtől.");
-    public static string ReportsLost => Pick("The computer was too busy for a moment and lost some reports. They don't count, so the results stay right.", "A gép egy pillanatra túlterhelt volt, és elveszett pár jelentés. Ezek nem számítanak bele, az eredmény helyes.");
+    public static string ReportsLost(int times) => Pick(
+        $"The computer was too busy and lost some reports {times}×. They don't count, so the results stay right.",
+        $"A gép {times}× túlterhelt volt, és elveszett pár jelentés. Ezek nem számítanak bele, az eredmény helyes.");
     public static string SensitivityResult(int cpi) => Pick($"The real sensitivity is {cpi} CPI.", $"A valódi érzékenység {cpi} CPI.");
 }

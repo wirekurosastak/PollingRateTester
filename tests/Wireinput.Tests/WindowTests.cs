@@ -379,7 +379,7 @@ public class WindowTests
         _system.Source!.Move(1000, 2);
         _system.Source.Add(InputEvent.Now, InputEventKind.Lost, 0);
         Settle(window);
-        Assert.Contains("lost some reports", Findings(window));
+        Assert.Contains("lost some reports 1×", Findings(window));
         Assert.Equal("1000 Hz, steady", Title(window));
         window.Close();
     }

@@ -10,7 +10,7 @@ namespace Wireinput.Pages;
 public abstract class TestPage : UserControl
 {
     private IInputSource? _source;
-    private bool _hasLost;
+    private int _losses;
 
     public abstract DeviceKind Kind { get; }
 
@@ -36,7 +36,7 @@ public abstract class TestPage : UserControl
         get
         {
             var findings = Judge().ToList();
-            if (_hasLost) findings.Add(new Finding(FindingLevel.Notice, Texts.ReportsLost));
+            if (_losses > 0) findings.Add(new Finding(FindingLevel.Notice, Texts.ReportsLost(_losses)));
             return [.. findings.OrderByDescending(finding => finding.Level)];
         }
     }
@@ -64,7 +64,7 @@ public abstract class TestPage : UserControl
             {
                 if (item.Kind == InputEventKind.Lost)
                 {
-                    _hasLost = true;
+                    _losses++;
                     Interrupt();
                 }
                 else
@@ -81,7 +81,7 @@ public abstract class TestPage : UserControl
     /// <summary>Throws the results away and measures from the beginning.</summary>
     public void Reset()
     {
-        _hasLost = false;
+        _losses = 0;
         DeviceName = null;
         Clear();
         Refresh();

@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -25,6 +26,9 @@
 
 namespace
 {
+
+/// Somebody has seen enough.
+volatile std::sig_atomic_t isEnding = 0;
 
 class Clock
 {
@@ -42,11 +46,34 @@ public:
             m_next.tv_nsec -= 1'000'000'000;
             ++m_next.tv_sec;
         }
+        timespec now{};
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        const double late = static_cast<double>(now.tv_sec - m_next.tv_sec) * 1000 + static_cast<double>(now.tv_nsec - m_next.tv_nsec) / 1e6;
+        if (late > 2) {
+            // Someone else needed the processor, and the whole virtual machine stood still. A real mouse would go on from
+            // here, and not send everything at once that it couldn't send in between.
+            m_next = now;
+            ++m_stops;
+            m_longestStop = std::max(m_longestStop, late);
+            return;
+        }
         clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &m_next, nullptr);
+    }
+
+    [[nodiscard]] int stops() const
+    {
+        return m_stops;
+    }
+
+    [[nodiscard]] double longestStop() const
+    {
+        return m_longestStop;
     }
 
 private:
     timespec m_next{};
+    int m_stops = 0;
+    double m_longestStop = 0;
 };
 
 class Device
@@ -84,7 +111,9 @@ public:
 
     ~Device()
     {
-        sleep(2);
+        if (!isEnding) {
+            sleep(2);
+        }
         ioctl(m_file, UI_DEV_DESTROY);
         close(m_file);
     }
@@ -117,14 +146,18 @@ void mouse(double hertz, double seconds, int missed)
     const Device device("Lab Mouse", {{EV_KEY, BTN_LEFT}, {EV_KEY, BTN_RIGHT}, {EV_REL, REL_X}, {EV_REL, REL_Y}});
     Clock clock;
     const int reports = static_cast<int>(hertz * seconds);
-    for (int i = 0; i < reports; ++i) {
+    int sent = 0;
+    for (int i = 0; i < reports && !isEnding; ++i) {
         clock.wait(1e6 / hertz);
         if (missed > 0 && i % (100 / missed) == 0) {
             continue;
         }
         const double angle = i / hertz * 12;
         device.report({Device::event(EV_REL, REL_X, static_cast<int>(20 * std::cos(angle)) | 1), Device::event(EV_REL, REL_Y, static_cast<int>(20 * std::sin(angle)) | 1)});
+        ++sent;
     }
+    std::printf("{\"sent\": %d, \"stops\": %d, \"longestStopMs\": %.1f}\n", sent, clock.stops(), clock.longestStop());
+    std::fflush(stdout);
 }
 
 void clicks(int presses, int bounces)
@@ -216,6 +249,9 @@ int main(int count, char **arguments)
     sched_param priority{};
     priority.sched_priority = 50;
     sched_setscheduler(0, SCHED_FIFO, &priority);
+    std::signal(SIGTERM, [](int) {
+        isEnding = 1;
+    });
 
     const std::string what = count > 1 ? arguments[1] : "";
     const auto number = [&](int index, double fallback) {

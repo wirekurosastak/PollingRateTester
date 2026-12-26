@@ -3,6 +3,7 @@
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import time
@@ -34,8 +35,10 @@ class FakeDevice:
         return self
 
     def __exit__(self, *_):
-        self.process.kill()
-        self.process.wait()
+        """Afterwards, `played` tells how many reports the mouse sent, and whether the whole machine stood still in between."""
+        self.process.terminate()
+        said = self.process.communicate(timeout=20)[0].strip()
+        self.played = json.loads(said) if said.startswith("{") else {}
 
 
 def measure(name, seconds, *before):
@@ -56,11 +59,11 @@ def scenario_rates():
 
 def scenario_fast():
     """An 8000 Hz mouse: nothing may get lost."""
-    with FakeDevice("mouse", "8000", "12"):
+    with FakeDevice("mouse", "8000", "12") as mouse:
         result = measure("Lab Mouse", 14.5)
     rate = result["rate"]
     check("8000 Hz", rate["nominalHz"] == 8000 and abs(rate["averageHz"] - 8000) < 200, rate)
-    check("every report was read", result["lost"] == 0 and result["reports"] == 96_000, f"{result['reports']} of 96000, {result['lost']} times lost")
+    check("every report was read", result["lost"] == 0 and result["reports"] == mouse.played["sent"], f"{result['reports']} of {mouse.played['sent']}, {result['lost']} times lost")
 
 
 def scenario_missed():
@@ -175,7 +178,7 @@ def scenario_window():
     screen = subprocess.Popen(["Xvfb", ":1", "-screen", "0", "1000x760x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(1)
     log = open(OUT / "window-app.log", "w")
-    with FakeDevice("mouse", "8000", "60"):
+    with FakeDevice("mouse", "8000", "60") as mouse:
         app = subprocess.Popen(["wireinput"], stdout=log, stderr=log)
         window = ""
         for _ in range(60):
@@ -207,11 +210,13 @@ def scenario_window():
         look("2-measuring")
         text = results()
         check("the rate is on the screen", "8000 Hz" in text and "Lab Mouse" in text, text.strip().replace("\n", " | "))
-        check("nothing got lost while it was drawing", "lost" not in text)
         click(911, 107)
         busy = float(run("ps", "-o", "%cpu=", "-p", str(app.pid)).stdout)
         check("it's still running, and not too busy", app.poll() is None, f"{busy} % of a processor, all drawing done without a graphics card")
         app.terminate()
+    # When the whole virtual machine stands still for longer than the 5 ms the kernel keeps, nobody could have read them.
+    lost = int(match[1]) if (match := re.search(r"lost some reports (\d+)×", text)) else 0
+    check("nothing got lost while it was drawing", lost <= mouse.played["stops"], f"{lost} times. The machine stood still {mouse.played['stops']} times, for {mouse.played['longestStopMs']} ms at most")
     screen.kill()
     problems = [line for line in (OUT / "window-app.log").read_text().splitlines() if "xception" in line]
     check("the program has nothing to complain about", not problems, problems[:3])
