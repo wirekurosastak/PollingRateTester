@@ -2,21 +2,45 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
-    <!-- Single-file publish -->
-    <PublishSingleFile>true</PublishSingleFile>
+    <ApplicationIcon>Assets/wireinput.ico</ApplicationIcon>
+    <Description>Tests mice, keyboards and gamepads</Description>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <!-- dotnet publish -r win-x64 or -r linux-x64: everything it needs is inside -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
     <SelfContained>true</SelfContained>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <PublishSingleFile>true</PublishSingleFile>
+    <!-- Compiled in advance: it starts faster, and nothing has to be compiled while a mouse is reporting. -->
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <!-- Leaves out the parts of .NET and Avalonia that it doesn't use -->
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <EnableCompressionInSingleFile>$(RuntimeIdentifier.StartsWith('win'))</EnableCompressionInSingleFile>
+    <!-- On Windows one file is all there is. On Linux the libraries stay next to the program, because it also runs as root
+         for a moment to open a device, and shouldn't unpack anything there. -->
+    <IncludeNativeLibrariesForSelfExtract>$(RuntimeIdentifier.StartsWith('win'))</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="11.2.3" />
-    <PackageReference Include="Avalonia.Desktop" Version="11.2.3" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.2.3" />
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.1217.0" />
   </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/**" />
+    <InternalsVisibleTo Include="Wireinput.Tests" />
+  </ItemGroup>
+
+  <!-- 100 MB that only the makers of these libraries need -->
+  <Target Name="LeaveOutNativeSymbols" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
 
 </Project>

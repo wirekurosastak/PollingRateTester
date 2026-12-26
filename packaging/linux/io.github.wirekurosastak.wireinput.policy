@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/software/polkit/policyconfig-1.dtd">
+<policyconfig>
+  <vendor>Wireinput</vendor>
+  <vendor_url>https://github.com/wirekurosastak/Wireinput</vendor_url>
+  <icon_name>io.github.wirekurosastak.wireinput</icon_name>
+  <!-- Only for opening a device. The window itself never runs as root. -->
+  <action id="io.github.wirekurosastak.wireinput.open">
+    <description>Read a mouse or a keyboard to test it</description>
+    <description xml:lang="hu">Egér vagy billentyűzet olvasása a teszteléshez</description>
+    <message>Wireinput wants to read this mouse or keyboard until you close the test. Only allow it if you started the test yourself.</message>
+    <message xml:lang="hu">A Wireinput olvasni szeretné ezt az egeret vagy billentyűzetet, amíg be nem fejezed a tesztet. Csak akkor engedd, ha te indítottad.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/wireinput/Wireinput</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">--hand-over</annotate>
+  </action>
+</policyconfig>

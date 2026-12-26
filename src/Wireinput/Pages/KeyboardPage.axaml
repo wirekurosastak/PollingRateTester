@@ -1,0 +1,33 @@
+<pages:TestPage xmlns="https://github.com/avaloniaui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:pages="using:Wireinput.Pages"
+                xmlns:controls="using:Wireinput.Controls"
+                xmlns:local="using:Wireinput"
+                x:Class="Wireinput.Pages.KeyboardPage">
+    <Grid RowDefinitions="Auto,12,*,12,Auto">
+        <Grid ColumnDefinitions="*,10,*,10,*,10,*">
+            <controls:StatCard x:Name="keys" Label="{x:Static local:Texts.KeysTested}" Sub="{x:Static local:Texts.DifferentKeys}"
+                               Colour="{StaticResource Cyan}" Edge="{StaticResource CyanEdge}"/>
+            <controls:StatCard x:Name="presses" Grid.Column="2" Label="{x:Static local:Texts.Presses}" Sub="{x:Static local:Texts.InAll}"/>
+            <controls:StatCard x:Name="atOnce" Grid.Column="4" Label="{x:Static local:Texts.AtOnce}" Sub="{x:Static local:Texts.MostHeld}" Colour="{StaticResource Green}"/>
+            <controls:StatCard x:Name="bounced" Grid.Column="6" Label="{x:Static local:Texts.BouncedTitle}" Sub="{x:Static local:Texts.OnePressTwice}"/>
+        </Grid>
+
+        <Border Grid.Row="2" Classes="StatCard" Padding="20">
+            <DockPanel>
+                <TextBlock x:Name="tbOthers" DockPanel.Dock="Bottom" Classes="Small" Margin="0,10,0,0" IsVisible="False"/>
+                <controls:KeyboardView x:Name="view"/>
+            </DockPanel>
+        </Border>
+
+        <Border Grid.Row="4" Classes="StatCard" MinHeight="96">
+            <StackPanel Spacing="8">
+                <TextBlock Text="{x:Static local:Texts.Result}" Classes="StatLabel"/>
+                <controls:FindingsView x:Name="findings"/>
+                <CheckBox x:Name="cbExclusive" IsCheckedChanged="CbExclusive_Changed" IsVisible="False">
+                    <TextBlock Text="{x:Static local:Texts.KeepKeys}" Classes="Small" VerticalAlignment="Center"/>
+                </CheckBox>
+            </StackPanel>
+        </Border>
+    </Grid>
+</pages:TestPage>

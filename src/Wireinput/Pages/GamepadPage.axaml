@@ -1,0 +1,38 @@
+<pages:TestPage xmlns="https://github.com/avaloniaui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:pages="using:Wireinput.Pages"
+                xmlns:controls="using:Wireinput.Controls"
+                xmlns:local="using:Wireinput"
+                x:Class="Wireinput.Pages.GamepadPage">
+    <Grid RowDefinitions="*,12,Auto">
+        <Grid ColumnDefinitions="*,12,*,12,0.9*">
+            <controls:StickCard x:Name="left" Label="{x:Static local:Texts.LeftStick}"/>
+            <controls:StickCard x:Name="right" Grid.Column="2" Label="{x:Static local:Texts.RightStick}"/>
+            <Border Grid.Column="4" Classes="StatCard">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{x:Static local:Texts.TriggersAndButtons}" Classes="StatLabel" Margin="0,0,0,12"/>
+                    <Grid DockPanel.Dock="Top" RowDefinitions="Auto,10,Auto" ColumnDefinitions="70,*,52" Margin="0,0,0,16">
+                        <TextBlock Text="LT / L2" FontSize="13" Foreground="{StaticResource Faint}"/>
+                        <ProgressBar x:Name="leftTrigger" Grid.Column="1" Maximum="1" MinWidth="40" Height="8" CornerRadius="4" Foreground="{StaticResource Cyan}"/>
+                        <TextBlock x:Name="tbLeftTrigger" Grid.Column="2" FontSize="13" HorizontalAlignment="Right"/>
+                        <TextBlock Grid.Row="2" Text="RT / R2" FontSize="13" Foreground="{StaticResource Faint}"/>
+                        <ProgressBar x:Name="rightTrigger" Grid.Row="2" Grid.Column="1" Maximum="1" MinWidth="40" Height="8" CornerRadius="4" Foreground="{StaticResource Cyan}"/>
+                        <TextBlock x:Name="tbRightTrigger" Grid.Row="2" Grid.Column="2" FontSize="13" HorizontalAlignment="Right"/>
+                    </Grid>
+                    <ScrollViewer>
+                        <controls:ButtonChips x:Name="buttons"/>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <Border Grid.Row="2" Classes="StatCard" Height="168">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="{x:Static local:Texts.Result}" Classes="StatLabel" Margin="0,0,0,8"/>
+                <ScrollViewer>
+                    <controls:FindingsView x:Name="findings"/>
+                </ScrollViewer>
+            </DockPanel>
+        </Border>
+    </Grid>
+</pages:TestPage>

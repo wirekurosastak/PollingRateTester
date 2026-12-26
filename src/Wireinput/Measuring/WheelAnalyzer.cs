@@ -1,0 +1,36 @@
+namespace Wireinput.Measuring;
+
+/// <summary>Counts the steps of a wheel, and those that go against all others: a worn or dirty wheel jumps back.</summary>
+public sealed class WheelAnalyzer
+{
+    /// <summary>Whoever turns the wheel back on purpose needs longer than this, and turns more than one step.</summary>
+    private const long Together = 200_000;
+
+    private (long Time, int Direction) _last, _beforeLast;
+
+    public int Up { get; private set; }
+    public int Down { get; private set; }
+
+    /// <summary>Single steps against the direction of the steps before and after them.</summary>
+    public int WrongWay { get; private set; }
+
+    /// <summary>Adds a turn: positive is up. More than one step can arrive at once.</summary>
+    public void Add(long time, int steps)
+    {
+        if (steps == 0) return;
+        int direction = Math.Sign(steps);
+        if (direction > 0) Up += steps;
+        else Down -= steps;
+
+        if (_last.Direction == -direction && _beforeLast.Direction == direction
+            && time - _last.Time < Together && _last.Time - _beforeLast.Time < Together)
+            WrongWay++;
+        (_beforeLast, _last) = (_last, (time, direction));
+    }
+
+    public void Reset()
+    {
+        Up = Down = WrongWay = 0;
+        _last = _beforeLast = default;
+    }
+}

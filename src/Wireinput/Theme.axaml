@@ -1,0 +1,138 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Styles.Resources>
+        <SolidColorBrush x:Key="Ink"     Color="#E8E8FF"/>
+        <SolidColorBrush x:Key="Faint"   Color="#8080AC"/>
+        <SolidColorBrush x:Key="Line"    Color="#2A2A45"/>
+        <SolidColorBrush x:Key="Card"    Color="#13131E"/>
+        <SolidColorBrush x:Key="Cyan"    Color="#00E5FF"/>
+        <SolidColorBrush x:Key="Purple"  Color="#7C4DFF"/>
+        <SolidColorBrush x:Key="Green"   Color="#00E676"/>
+        <SolidColorBrush x:Key="Orange"  Color="#FF8A33"/>
+        <SolidColorBrush x:Key="Red"     Color="#FF5270"/>
+        <LinearGradientBrush x:Key="CyanEdge" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Color="#00E5FF" Offset="0"/>
+            <GradientStop Color="#2A2A45" Offset="1"/>
+        </LinearGradientBrush>
+    </Styles.Resources>
+
+    <Style Selector="Window">
+        <Setter Property="Background" Value="#0D0D12"/>
+        <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+        <Setter Property="FontFamily" Value="fonts:Inter#Inter, $Default"/>
+    </Style>
+
+    <!-- Stat card border -->
+    <Style Selector="Border.StatCard">
+        <Setter Property="Background"      Value="{StaticResource Card}"/>
+        <Setter Property="BorderBrush"     Value="{StaticResource Line}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius"    Value="12"/>
+        <Setter Property="Padding"         Value="16,12"/>
+    </Style>
+
+    <!-- Stat label (small caps header) -->
+    <Style Selector="TextBlock.StatLabel">
+        <Setter Property="Foreground" Value="{StaticResource Faint}"/>
+        <Setter Property="FontSize"   Value="11"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+
+    <!-- Big number -->
+    <Style Selector="TextBlock.StatValue">
+        <Setter Property="Foreground"   Value="{StaticResource Ink}"/>
+        <Setter Property="FontSize"     Value="34"/>
+        <Setter Property="FontWeight"   Value="Bold"/>
+        <Setter Property="FontFeatures" Value="tnum"/>
+    </Style>
+
+    <!-- "Hz" unit label -->
+    <Style Selector="TextBlock.StatUnit">
+        <Setter Property="Foreground"        Value="{StaticResource Faint}"/>
+        <Setter Property="FontSize"          Value="13"/>
+        <Setter Property="FontWeight"        Value="SemiBold"/>
+        <Setter Property="VerticalAlignment" Value="Bottom"/>
+        <Setter Property="Margin"            Value="4,0,0,6"/>
+    </Style>
+
+    <Style Selector="TextBlock.Small">
+        <Setter Property="Foreground"   Value="{StaticResource Faint}"/>
+        <Setter Property="FontSize"     Value="12"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+
+    <!-- Primary button -->
+    <Style Selector="Button.Primary">
+        <Setter Property="Background"      Value="{StaticResource Purple}"/>
+        <Setter Property="Foreground"      Value="White"/>
+        <Setter Property="FontSize"        Value="13"/>
+        <Setter Property="FontWeight"      Value="SemiBold"/>
+        <Setter Property="Padding"         Value="22,10"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="CornerRadius"    Value="8"/>
+        <Setter Property="Cursor"          Value="Hand"/>
+    </Style>
+    <Style Selector="Button.Primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#9B6DFF"/>
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="Button.Primary:pressed /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#5E35B1"/>
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+
+    <!-- Secondary button -->
+    <Style Selector="Button.Secondary">
+        <Setter Property="Background"      Value="#1A1A2E"/>
+        <Setter Property="Foreground"      Value="White"/>
+        <Setter Property="FontSize"        Value="13"/>
+        <Setter Property="FontWeight"      Value="SemiBold"/>
+        <Setter Property="Padding"         Value="18,10"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderBrush"     Value="{StaticResource Line}"/>
+        <Setter Property="CornerRadius"    Value="8"/>
+        <Setter Property="Cursor"          Value="Hand"/>
+    </Style>
+    <Style Selector="Button.Secondary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#22223A"/>
+        <Setter Property="Foreground" Value="White"/>
+    </Style>
+
+    <!-- Lists and fields -->
+    <Style Selector="ComboBox">
+        <Setter Property="Background"   Value="#1A1A2E"/>
+        <Setter Property="BorderBrush"  Value="{StaticResource Line}"/>
+        <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+    <Style Selector="NumericUpDown">
+        <Setter Property="Background"   Value="#1A1A2E"/>
+        <Setter Property="BorderBrush"  Value="{StaticResource Line}"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="MinHeight"    Value="36"/>
+    </Style>
+
+    <!-- The three tests -->
+    <Style Selector="RadioButton.Test">
+        <Setter Property="Theme"      Value="{StaticResource {x:Type ToggleButton}}"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{StaticResource Faint}"/>
+        <Setter Property="FontSize"   Value="13"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Padding"    Value="16,7"/>
+        <Setter Property="CornerRadius" Value="7"/>
+        <Setter Property="Cursor"     Value="Hand"/>
+    </Style>
+    <Style Selector="RadioButton.Test:checked /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#26264A"/>
+        <Setter Property="Foreground" Value="{StaticResource Cyan}"/>
+    </Style>
+    <Style Selector="RadioButton.Test:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#2E2E58"/>
+        <Setter Property="Foreground" Value="{StaticResource Cyan}"/>
+    </Style>
+    <Style Selector="RadioButton.Test:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#1A1A2E"/>
+        <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+    </Style>
+</Styles>

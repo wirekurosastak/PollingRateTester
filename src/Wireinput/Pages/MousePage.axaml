@@ -1,0 +1,81 @@
+<pages:TestPage xmlns="https://github.com/avaloniaui"
+                xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                xmlns:pages="using:Wireinput.Pages"
+                xmlns:controls="using:Wireinput.Controls"
+                xmlns:local="using:Wireinput"
+                x:Class="Wireinput.Pages.MousePage">
+    <Grid RowDefinitions="Auto,12,*,12,Auto">
+
+        <!-- ── Stat Cards ── -->
+        <Grid ColumnDefinitions="*,10,*,10,*,10,*,10,*">
+            <controls:StatCard x:Name="current" Label="{x:Static local:Texts.Current}" Unit="Hz" Sub="{x:Static local:Texts.PollingRate}"
+                               Colour="{StaticResource Cyan}" Edge="{StaticResource CyanEdge}"/>
+            <controls:StatCard x:Name="average" Grid.Column="2" Label="{x:Static local:Texts.Average}" Unit="Hz" Sub="{x:Static local:Texts.LastSeconds}"/>
+            <controls:StatCard x:Name="max" Grid.Column="4" Label="{x:Static local:Texts.Max}" Unit="Hz" Sub="{x:Static local:Texts.PeakObserved}" Colour="{StaticResource Green}"/>
+            <controls:StatCard x:Name="min" Grid.Column="6" Label="{x:Static local:Texts.Min}" Unit="Hz" Sub="{x:Static local:Texts.LowestObserved}" Colour="{StaticResource Orange}"/>
+            <controls:StatCard x:Name="onTime" Grid.Column="8" Label="{x:Static local:Texts.OnTime}" Unit="%" Sub="{x:Static local:Texts.ReportsOnTime}"/>
+        </Grid>
+
+        <!-- ── Graph + Histogram ── -->
+        <Grid Grid.Row="2" ColumnDefinitions="2*,12,*">
+            <Border Classes="StatCard">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{x:Static local:Texts.LiveRate}" Classes="StatLabel" Margin="0,0,0,8"/>
+                    <controls:RateGraph x:Name="graph"/>
+                </DockPanel>
+            </Border>
+            <Border Grid.Column="2" Classes="StatCard">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{x:Static local:Texts.Distribution}" Classes="StatLabel" Margin="0,0,0,8"/>
+                    <controls:IntervalHistogram x:Name="histogram"/>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- ── Buttons, sensitivity and what it all means ── -->
+        <Grid Grid.Row="4" ColumnDefinitions="*,12,*,12,1.4*" Height="176">
+            <Border Classes="StatCard">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{x:Static local:Texts.ButtonsAndWheel}" Classes="StatLabel" Margin="0,0,0,10"/>
+                    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="10">
+                        <TextBlock Text="{x:Static local:Texts.Wheel}" Foreground="{StaticResource Faint}" FontSize="13"/>
+                        <TextBlock x:Name="tbWheel" FontSize="13" FontWeight="Medium"/>
+                        <TextBlock x:Name="tbWrongWay" FontSize="13" FontWeight="Medium" Foreground="{StaticResource Red}"/>
+                    </StackPanel>
+                    <controls:ButtonChips x:Name="buttons"/>
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Column="2" Classes="StatCard">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{x:Static local:Texts.Sensitivity}" Classes="StatLabel"/>
+                    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,8,Auto">
+                        <NumericUpDown x:Name="distance" Value="10" Minimum="1" Maximum="100" Increment="1" FormatString="0.#" ShowButtonSpinner="False"
+                                       ToolTip.Tip="{x:Static local:Texts.Distance}" VerticalAlignment="Center">
+                            <NumericUpDown.InnerRightContent>
+                                <TextBlock Text="cm" Foreground="{StaticResource Faint}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            </NumericUpDown.InnerRightContent>
+                        </NumericUpDown>
+                        <Button x:Name="btnMeasure" Grid.Column="2" Classes="Secondary" Click="BtnMeasure_Click"/>
+                    </Grid>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                            <TextBlock x:Name="tbCpi" Text="—" Classes="StatValue" FontSize="28"/>
+                            <TextBlock Text="CPI" Classes="StatUnit" Margin="4,0,0,4"/>
+                        </StackPanel>
+                        <TextBlock x:Name="tbCpiHelp" Classes="Small" FontSize="11.5"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Column="4" Classes="StatCard">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Top" Text="{x:Static local:Texts.Result}" Classes="StatLabel" Margin="0,0,0,8"/>
+                    <ScrollViewer>
+                        <controls:FindingsView x:Name="findings" Margin="0,0,14,0"/>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</pages:TestPage>

@@ -1,0 +1,14 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Wireinput.Controls.StatCard">
+    <Border x:Name="card" Classes="StatCard">
+        <StackPanel>
+            <TextBlock x:Name="tbLabel" Classes="StatLabel"/>
+            <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                <TextBlock x:Name="tbValue" Text="—" Classes="StatValue"/>
+                <TextBlock x:Name="tbUnit" Classes="StatUnit"/>
+            </StackPanel>
+            <TextBlock x:Name="tbSub" Foreground="{StaticResource Faint}" FontSize="11" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+    </Border>
+</UserControl>

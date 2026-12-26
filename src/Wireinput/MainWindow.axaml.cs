@@ -1,481 +1,220 @@
-using Avalonia;
-using Avalonia.Collections;
 using Avalonia.Controls;
-using Avalonia.Controls.Shapes;
-using Avalonia.Media;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
-using Avalonia.Win32;
-using System;
-using System.Collections.Generic;
-using System.Diagnostics;
-using System.Linq;
-using System.Runtime.InteropServices;
+using Wireinput.Controls;
+using Wireinput.Input;
+using Wireinput.Input.Linux;
+using Wireinput.Pages;
 
-namespace PollingRateTester
+namespace Wireinput;
+
+public partial class MainWindow : Window
 {
-    public partial class MainWindow : Window
+    private readonly IInputSystem[] _systems;
+    private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(33) };
+    private readonly Dictionary<DeviceKind, InputDevice> _chosen = [];
+    private IReadOnlyList<InputDevice> _devices = [];
+    private TestPage _page;
+    private bool _isListing;
+
+    // A message that stays in the status bar until something else happens
+    private string? _message;
+
+    // ──────────────────────────────────────────────────────────────
+    //  Init
+    // ──────────────────────────────────────────────────────────────
+    public MainWindow() : this(InputSystems.All)
     {
-        // ──────────────────────────────────────────────────────────────
-        //  Win32 Raw Input
-        // ──────────────────────────────────────────────────────────────
-        [StructLayout(LayoutKind.Sequential)]
-        private struct RAWINPUTDEVICE
+    }
+
+    internal MainWindow(IInputSystem[] systems)
+    {
+        _systems = systems;
+        InitializeComponent();
+        _page = mousePage;
+
+        foreach (IInputSystem system in systems)
+            system.DevicesChanged += () => Dispatcher.UIThread.Post(FindDevices);
+        _timer.Tick += (_, _) => Refresh();
+
+        // While a keyboard is tested, its keys shouldn't press the buttons of this window.
+        AddHandler(KeyDownEvent, Window_KeyDown, RoutingStrategies.Tunnel);
+        AddHandler(KeyUpEvent, (_, e) => e.Handled |= keyboardPage.IsRunning, RoutingStrategies.Tunnel);
+        AddHandler(TextInputEvent, (_, e) => e.Handled |= keyboardPage.IsRunning, RoutingStrategies.Tunnel);
+
+        Opened += (_, _) =>
         {
-            public ushort usUsagePage;
-            public ushort usUsage;
-            public uint   dwFlags;
-            public IntPtr hwndTarget;
+            FindDevices();
+            _timer.Start();
+        };
+        Closed += (_, _) =>
+        {
+            _timer.Stop();
+            _page.End();
+        };
+        Refresh();
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Devices
+    // ──────────────────────────────────────────────────────────────
+    private void FindDevices()
+    {
+        _devices = [.. _systems.SelectMany(system => system.FindDevices())];
+        ShowDevices();
+    }
+
+    private InputDevice? Device => _devices.FirstOrDefault(device => device == _chosen.GetValueOrDefault(_page.Kind)) ?? _devices.FirstOrDefault(device => device.Kind == _page.Kind);
+
+    private void ShowDevices()
+    {
+        _isListing = true;
+        var fitting = _devices.Where(device => device.Kind == _page.Kind).ToList();
+        var names = fitting.Select(device => device.PromisedHz > 0 ? $"{device.Name}  ·  {Texts.UpTo(device.PromisedHz)}" : device.Name).ToList();
+        cbDevice.ItemsSource = names;
+        cbDevice.SelectedIndex = Device == null ? -1 : fitting.IndexOf(Device);
+        cbDevice.IsVisible = fitting.Count > 1;
+        tbDevice.IsVisible = fitting.Count == 1;
+        tbDevice.Text = names.FirstOrDefault();
+        _isListing = false;
+        Refresh();
+    }
+
+    private void CbDevice_Changed(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_isListing || cbDevice.SelectedIndex < 0) return;
+        InputDevice device = _devices.Where(device => device.Kind == _page.Kind).ElementAt(cbDevice.SelectedIndex);
+        if (device == Device) return;
+        _chosen[_page.Kind] = device;
+        _page.End();
+        _page.Reset();
+        Refresh();
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  UI refresh
+    // ──────────────────────────────────────────────────────────────
+    internal void Refresh()
+    {
+        keyboardPage.IsListening = IsActive;
+        if (!_page.Refresh())
+        {
+            _page.End();
+            _message = Texts.Gone;
         }
 
-        [StructLayout(LayoutKind.Sequential)]
-        private struct RAWINPUTHEADER
+        bool isRunning = _page.IsRunning;
+        tbTitle.Text = Device != null ? _page.Title : _page.Kind switch
         {
-            public uint   dwType;
-            public uint   dwSize;
-            public IntPtr hDevice;
-            public IntPtr wParam;
+            DeviceKind.Mouse => Texts.NoMouse,
+            DeviceKind.Keyboard => Texts.NoKeyboard,
+            _ => Texts.NoGamepad,
+        };
+        if (_page.DeviceName is { } name) tbDevice.Text = name;
+        btnStart.Content = isRunning ? Texts.Pause : Texts.Start;
+        btnStart.IsEnabled = isRunning || Device != null;
+
+        // Windows sends nothing to a window in the background, and a keyboard is nobody's business there.
+        bool isAway = isRunning && !IsActive && (OperatingSystem.IsWindows() || _page == keyboardPage) && _page != gamepadPage;
+        SetStatus(isRunning && !isAway, isAway ? Texts.NotInFront : isRunning ? Texts.Capturing : _message ?? Texts.Waiting);
+        tbDetails.Text = string.Join("     ", _page.Details.Select(detail => $"{detail.Label}: {detail.Value}"));
+    }
+
+    private void SetStatus(bool active, string message)
+    {
+        tbStatus.Text = message;
+        tbStatus.Foreground = statusDot.Fill = active ? Palette.Green : Palette.Faint;
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    //  Controls
+    // ──────────────────────────────────────────────────────────────
+    private void Test_Changed(object? sender, RoutedEventArgs e)
+    {
+        // The first change comes while the window is still being made.
+        if (gamepadPage == null) return;
+        TestPage page = rbMouse.IsChecked == true ? mousePage : rbKeyboard.IsChecked == true ? keyboardPage : gamepadPage;
+        if (page == _page) return;
+        _page.End();
+        _page.IsVisible = false;
+        _page = page;
+        _page.IsVisible = true;
+        _message = null;
+        ShowDevices();
+    }
+
+    private async void BtnStart_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_page.IsRunning)
+        {
+            _page.End();
+            _message = Texts.Paused;
+            return;
         }
+        if (Device is not { } device) return;
 
-        [StructLayout(LayoutKind.Sequential)]
-        private struct RAWMOUSE
+        TestPage page = _page;
+        _message = Texts.AskingPermission;
+        btnStart.IsEnabled = false;
+        try
         {
-            public ushort usFlags;
-            public uint   ulButtons;
-            public ushort usButtonFlags;
-            public ushort usButtonData;
-            public uint   ulRawButtons;
-            public int    lLastX;
-            public int    lLastY;
-            public uint   ulExtraInformation;
+            IInputSource source = await _systems.First(system => system.FindDevices().Contains(device)).OpenAsync(device);
+            _message = null;
+            // Somebody may have gone to another test while the password question was open.
+            if (page != _page) source.Dispose();
+            else page.Begin(source);
+            mousePage.PromisedHz = device.PromisedHz;
         }
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct RAWINPUT
+        catch (AccessException error)
         {
-            public RAWINPUTHEADER header;
-            public RAWMOUSE       mouse;
-        }
-
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern bool RegisterRawInputDevices(
-            [MarshalAs(UnmanagedType.LPArray)] RAWINPUTDEVICE[] pRawInputDevices,
-            uint uiNumDevices, uint cbSize);
-
-        [DllImport("user32.dll")]
-        private static extern uint GetRawInputData(
-            IntPtr hRawInput, uint uiCommand,
-            out RAWINPUT pData, ref uint pcbSize, uint cbSizeHeader);
-
-        private const uint RIM_TYPEMOUSE   = 0;
-        private const uint WM_INPUT        = 0x00FF;
-        private const uint RIDEV_INPUTSINK = 0x00000100;
-        private const uint RID_INPUT       = 0x10000003;
-
-        // ──────────────────────────────────────────────────────────────
-        //  State
-        // ──────────────────────────────────────────────────────────────
-        private readonly Stopwatch _sw = Stopwatch.StartNew();
-
-        private readonly Queue<(long ticks, double intervalMs)> _intervals
-            = new Queue<(long, double)>();
-
-        private readonly Queue<double> _graphHistory = new Queue<double>();
-        private const int GraphMaxSamples = 120;
-
-        private long   _lastTick     = -1;
-        private double _maxHz        = 0;
-        private double _minHz        = double.MaxValue;
-        private long   _totalSamples = 0;
-        private bool   _capturing    = false;
-
-        private readonly Queue<long> _recentTicks = new Queue<long>();
-
-        private DispatcherTimer? _uiTimer;
-
-        // ──────────────────────────────────────────────────────────────
-        //  Init
-        // ──────────────────────────────────────────────────────────────
-        public MainWindow()
-        {
-            InitializeComponent();
-            Opened += OnOpened;
-        }
-
-        private void OnOpened(object? sender, EventArgs e)
-        {
-            // Hook Win32 message pump via Avalonia interop
-            Win32Properties.AddWndProcHookCallback(this, WndProc);
-
-            RegisterMouse();
-
-            _uiTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(60) };
-            _uiTimer.Tick += UiTimer_Tick;
-            _uiTimer.Start();
-
-            SetStatus(false, "Waiting for mouse movement…");
-        }
-
-        private void RegisterMouse()
-        {
-            IntPtr hwnd = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
-            var rid = new RAWINPUTDEVICE[]
+            _message = error.Problem == AccessProblem.Cancelled ? Texts.NotAllowed : Texts.CannotOpen(error.Message);
+            if (error.Problem == AccessProblem.NeedsCommand)
             {
-                new RAWINPUTDEVICE
-                {
-                    usUsagePage = 0x01,   // Generic Desktop Controls
-                    usUsage     = 0x02,   // Mouse
-                    dwFlags     = RIDEV_INPUTSINK,
-                    hwndTarget  = hwnd
-                }
-            };
-            RegisterRawInputDevices(rid, 1, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE)));
-        }
-
-        // ──────────────────────────────────────────────────────────────
-        //  Raw Input processing
-        // ──────────────────────────────────────────────────────────────
-        private IntPtr WndProc(IntPtr hwnd, uint msg, IntPtr wParam, IntPtr lParam, ref bool handled)
-        {
-            if (msg == WM_INPUT)
-            {
-                uint size = (uint)Marshal.SizeOf(typeof(RAWINPUT));
-                GetRawInputData(lParam, RID_INPUT, out var raw, ref size,
-                                (uint)Marshal.SizeOf(typeof(RAWINPUTHEADER)));
-
-                if (raw.header.dwType == RIM_TYPEMOUSE)
-                    ProcessMouseEvent();
-            }
-            return IntPtr.Zero;
-        }
-
-        private void ProcessMouseEvent()
-        {
-            if (!_capturing) return;
-
-            long now = _sw.ElapsedTicks;
-            _totalSamples++;
-
-            _recentTicks.Enqueue(now);
-            long cutoff = now - Stopwatch.Frequency;
-            while (_recentTicks.Count > 0 && _recentTicks.Peek() < cutoff)
-                _recentTicks.Dequeue();
-
-            if (_lastTick >= 0)
-            {
-                double intervalMs = (now - _lastTick) * 1000.0 / Stopwatch.Frequency;
-                if (intervalMs > 0)
-                {
-                    long windowTicks = now - (long)(3.0 * Stopwatch.Frequency);
-                    while (_intervals.Count > 0 && _intervals.Peek().ticks < windowTicks)
-                        _intervals.Dequeue();
-                    _intervals.Enqueue((now, intervalMs));
-                }
-            }
-            _lastTick = now;
-        }
-
-        // ──────────────────────────────────────────────────────────────
-        //  UI refresh
-        // ──────────────────────────────────────────────────────────────
-        private void UiTimer_Tick(object? sender, EventArgs e)
-        {
-            if (!_capturing) return;
-
-            long now      = _sw.ElapsedTicks;
-            long cut1     = now - Stopwatch.Frequency;
-            int  eventsIn = _recentTicks.Count(t => t >= cut1);
-
-            var    snapIntervals = _intervals.ToArray();
-            double avgIntervalMs = snapIntervals.Length > 0
-                ? snapIntervals.Average(x => x.intervalMs) : 0;
-            double intervalHz    = avgIntervalMs > 0 ? 1000.0 / avgIntervalMs : 0;
-
-            double displayHz  = eventsIn;
-            double displayAvg = intervalHz > 0 ? intervalHz : eventsIn;
-
-            if (displayHz > 0)
-            {
-                _maxHz = Math.Max(_maxHz, displayHz);
-                _minHz = _minHz == double.MaxValue ? displayHz : Math.Min(_minHz, displayHz);
-            }
-
-            tbCurrent.Text = displayHz   > 0 ? $"{displayHz:0}"  : "—";
-            tbAverage.Text = displayAvg  > 0 ? $"{displayAvg:0}" : "—";
-            tbMax.Text     = _maxHz      > 0 ? $"{_maxHz:0}"     : "—";
-            tbMin.Text     = _minHz < double.MaxValue ? $"{_minHz:0}" : "—";
-
-            string bracket = GuessBracket(displayAvg);
-            tbCurrentSub.Text = bracket.Length > 0 ? bracket : "polling rate";
-
-            tbSamples.Text = _totalSamples.ToString("N0");
-
-            if (snapIntervals.Length > 2)
-            {
-                double mean     = avgIntervalMs;
-                double variance = snapIntervals.Average(x => Math.Pow(x.intervalMs - mean, 2));
-                tbJitter.Text   = Math.Sqrt(variance).ToString("F2");
-            }
-
-            _graphHistory.Enqueue(displayHz);
-            while (_graphHistory.Count > GraphMaxSamples) _graphHistory.Dequeue();
-
-            DrawGraph();
-            DrawHistogram(snapIntervals);
-        }
-
-        private static string GuessBracket(double hz)
-        {
-            if (hz <= 0)   return "";
-            if (hz < 150)  return "≈ 125 Hz";
-            if (hz < 350)  return "≈ 250 Hz";
-            if (hz < 750)  return "≈ 500 Hz";
-            if (hz < 1500) return "≈ 1000 Hz";
-            if (hz < 3000) return "≈ 2000 Hz";
-            if (hz < 6000) return "≈ 4000 Hz";
-            return "≈ 8000 Hz";
-        }
-
-        // ──────────────────────────────────────────────────────────────
-        //  Graph drawing
-        // ──────────────────────────────────────────────────────────────
-        private void DrawGraph()
-        {
-            graphCanvas.Children.Clear();
-
-            double w = graphCanvas.Bounds.Width;
-            double h = graphCanvas.Bounds.Height;
-            if (w <= 0 || h <= 0) return;
-
-            var data = _graphHistory.ToArray();
-            if (data.Length < 2) return;
-
-            double maxVal  = Math.Max(data.Max(), 100);
-            double rangeTop = maxVal * 1.25;
-
-            // Grid lines
-            double[] gridVals = { 125, 250, 500, 1000, 2000, 4000, 8000 };
-            foreach (double gv in gridVals)
-            {
-                if (gv > rangeTop) break;
-                double gy = h - (gv / rangeTop) * h;
-
-                var line = new Line
-                {
-                    StartPoint      = new Point(0, gy),
-                    EndPoint        = new Point(w, gy),
-                    Stroke          = new SolidColorBrush(Color.FromArgb(35, 110, 110, 154)),
-                    StrokeThickness = 1,
-                    StrokeDashArray = new AvaloniaList<double> { 4, 4 }
-                };
-                graphCanvas.Children.Add(line);
-
-                var lbl = new TextBlock
-                {
-                    Text       = $"{gv:0}",
-                    Foreground = new SolidColorBrush(Color.FromArgb(100, 110, 110, 154)),
-                    FontSize   = 10
-                };
-                Canvas.SetLeft(lbl, 2);
-                Canvas.SetTop(lbl, gy - 12);
-                graphCanvas.Children.Add(lbl);
-            }
-
-            // Point array
-            double stepX    = w / (GraphMaxSamples - 1);
-            int    startIdx = GraphMaxSamples - data.Length;
-            var    pts      = new Point[data.Length];
-            for (int i = 0; i < data.Length; i++)
-            {
-                pts[i] = new Point(
-                    (startIdx + i) * stepX,
-                    h - (data[i] / rangeTop) * h);
-            }
-
-            // Filled area
-            var areaPts = new List<Point>();
-            areaPts.Add(new Point(pts[0].X, h));
-            areaPts.AddRange(pts);
-            areaPts.Add(new Point(pts[pts.Length - 1].X, h));
-
-            var areaPoly = new Polygon
-            {
-                Points          = new Points(areaPts),
-                StrokeThickness = 0,
-                Fill = new LinearGradientBrush
-                {
-                    StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-                    EndPoint   = new RelativePoint(0, 1, RelativeUnit.Relative),
-                    GradientStops = new GradientStops
-                    {
-                        new GradientStop(Color.FromArgb(80, 0, 229, 255), 0),
-                        new GradientStop(Color.FromArgb(0,  0, 229, 255), 1)
-                    }
-                }
-            };
-            graphCanvas.Children.Add(areaPoly);
-
-            // Line path
-            var figure = new PathFigure
-            {
-                StartPoint = pts[0],
-                IsClosed   = false,
-                IsFilled   = false
-            };
-            for (int i = 1; i < pts.Length; i++)
-                figure.Segments!.Add(new LineSegment { Point = pts[i] });
-
-            var pg = new PathGeometry();
-            pg.Figures!.Add(figure);
-
-            var linePath = new Avalonia.Controls.Shapes.Path
-            {
-                Data            = pg,
-                Stroke          = new SolidColorBrush(Color.FromRgb(0, 229, 255)),
-                StrokeThickness = 2,
-                StrokeJoin      = PenLineJoin.Round
-            };
-            graphCanvas.Children.Add(linePath);
-
-            // Latest-point dot
-            var dot = new Ellipse
-            {
-                Width  = 8,
-                Height = 8,
-                Fill   = new SolidColorBrush(Color.FromRgb(0, 229, 255))
-            };
-            Canvas.SetLeft(dot, pts[pts.Length - 1].X - 4);
-            Canvas.SetTop( dot, pts[pts.Length - 1].Y - 4);
-            graphCanvas.Children.Add(dot);
-        }
-
-        // ──────────────────────────────────────────────────────────────
-        //  Histogram drawing
-        // ──────────────────────────────────────────────────────────────
-        private void DrawHistogram((long ticks, double intervalMs)[] intervals)
-        {
-            histCanvas.Children.Clear();
-
-            double w = histCanvas.Bounds.Width;
-            double h = histCanvas.Bounds.Height;
-            if (w <= 0 || h <= 0 || intervals.Length < 5) return;
-
-            var hzCounts = new Dictionary<int, int>();
-            foreach (var iv in intervals)
-            {
-                if (iv.intervalMs <= 0) continue;
-                int hz     = (int)Math.Round(1000.0 / iv.intervalMs);
-                int bucket = ((hz + 25) / 50) * 50;
-                if (!hzCounts.ContainsKey(bucket)) hzCounts[bucket] = 0;
-                hzCounts[bucket]++;
-            }
-            if (hzCounts.Count == 0) return;
-
-            var sorted   = hzCounts.OrderBy(kv => kv.Key).ToList();
-            int maxCount = sorted.Max(kv => kv.Value);
-            int bins     = sorted.Count;
-            double barW  = Math.Max(2, (w - (bins + 1) * 3) / bins);
-            double totalW  = bins * (barW + 3) + 3;
-            double offsetX = (w - totalW) / 2;
-
-            for (int i = 0; i < sorted.Count; i++)
-            {
-                var (hz, count) = sorted[i];
-                double fraction = (double)count / maxCount;
-                double bh = fraction * (h - 24);
-                double bx = offsetX + 3 + i * (barW + 3);
-                double by = h - 20 - bh;
-
-                byte alpha = (byte)(180 + (int)(75 * fraction));
-
-                var bar = new Rectangle
-                {
-                    Width   = barW,
-                    Height  = Math.Max(2, bh),
-                    RadiusX = 2,
-                    RadiusY = 2,
-                    Fill = new LinearGradientBrush
-                    {
-                        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-                        EndPoint   = new RelativePoint(0, 1, RelativeUnit.Relative),
-                        GradientStops = new GradientStops
-                        {
-                            new GradientStop(Color.FromArgb(alpha, 124, 77, 255), 0),
-                            new GradientStop(Color.FromArgb((byte)(alpha / 2), 0, 229, 255), 1)
-                        }
-                    }
-                };
-                Canvas.SetLeft(bar, bx);
-                Canvas.SetTop( bar, by);
-                histCanvas.Children.Add(bar);
-
-                if (barW >= 24)
-                {
-                    var lbl = new TextBlock
-                    {
-                        Text       = hz >= 1000 ? $"{hz / 1000}k" : hz.ToString(),
-                        FontSize   = 9,
-                        Foreground = new SolidColorBrush(Color.FromArgb(160, 232, 232, 255))
-                    };
-                    Canvas.SetLeft(lbl, bx + barW / 2 - 8);
-                    Canvas.SetTop( lbl, h - 18);
-                    histCanvas.Children.Add(lbl);
-                }
+                tbCommand.Text = DeviceOpener.GrantCommand(device.Paths);
+                permission.IsVisible = true;
+                _message = Texts.Waiting;
             }
         }
+        Refresh();
+    }
 
-        // ──────────────────────────────────────────────────────────────
-        //  Controls
-        // ──────────────────────────────────────────────────────────────
-        private void BtnStart_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-        {
-            if (_capturing)
-            {
-                _capturing        = false;
-                btnStart.Content  = "Start Capture";
-                SetStatus(false, "Paused");
-            }
-            else
-            {
-                _capturing       = true;
-                btnStart.Content = "Pause";
-                SetStatus(true, "Capturing raw mouse input…");
-            }
-        }
+    private void BtnReset_Click(object? sender, RoutedEventArgs e)
+    {
+        _message = null;
+        _page.Reset();
+        Refresh();
+    }
 
-        private void BtnReset_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
-        {
-            _intervals.Clear();
-            _graphHistory.Clear();
-            _recentTicks.Clear();
-            _lastTick     = -1;
-            _maxHz        = 0;
-            _minHz        = double.MaxValue;
-            _totalSamples = 0;
+    private async void BtnCopy_Click(object? sender, RoutedEventArgs e)
+    {
+        string name = _page.DeviceName ?? Device?.Name ?? "Wireinput";
+        await CopyAsync(string.Join(Environment.NewLine, [name, .. _page.Report, "", .. _page.Findings.Select(finding => "- " + finding.Text)]));
+    }
 
-            tbCurrent.Text    = "—";
-            tbAverage.Text    = "—";
-            tbMax.Text        = "—";
-            tbMin.Text        = "—";
-            tbCurrentSub.Text = "polling rate";
-            tbSamples.Text    = "0";
-            tbJitter.Text     = "0.0";
+    private async void BtnCopyCommand_Click(object? sender, RoutedEventArgs e)
+    {
+        await CopyAsync(tbCommand.Text ?? "");
+        permission.IsVisible = false;
+    }
 
-            graphCanvas.Children.Clear();
-            histCanvas.Children.Clear();
+    private void BtnClosePermission_Click(object? sender, RoutedEventArgs e) => permission.IsVisible = false;
 
-            if (!_capturing)
-                SetStatus(false, "Reset — move your mouse to start");
-        }
+    private async Task CopyAsync(string text)
+    {
+        if (Clipboard is not { } clipboard) return;
+        await clipboard.SetTextAsync(text);
+        _message = Texts.Copied;
+    }
 
-        private void SetStatus(bool active, string message)
-        {
-            tbStatus.Text      = message;
-            tbStatus.Foreground = active
-                ? new SolidColorBrush(Color.FromRgb(0, 230, 118))
-                : new SolidColorBrush(Color.FromRgb(110, 110, 154));
-            statusDot.Fill = active
-                ? new SolidColorBrush(Color.FromRgb(0, 230, 118))
-                : new SolidColorBrush(Color.FromRgb(110, 110, 154));
-        }
+    private void Window_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && mousePage.EndMeasuringCpi()) e.Handled = true;
+        if (!keyboardPage.IsRunning) return;
+        e.Handled = true;
+        // The window knows what a key writes in the user's own layout, so the picture learns it from here.
+        if (e.KeyModifiers == KeyModifiers.None && PhysicalKeys.CodeOf(e.PhysicalKey) is var code and > 0 && e.KeySymbol is { Length: 1 } symbol && !char.IsControl(symbol[0]) && symbol != " ")
+            keyboardPage.Learn(code, symbol.ToUpper());
     }
 }
