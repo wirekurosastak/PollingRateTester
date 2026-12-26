@@ -1,10 +1,14 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Media.TextFormatting;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Wireinput.Controls;
@@ -421,6 +425,33 @@ public class WindowTests
         PlayGamepad(_system.Source!);
         Settle(window);
         Picture(window, $"gamepad-{where}");
+        window.Close();
+    }
+
+    /// <summary>
+    /// The pictures keep their words from one frame to the next. Avalonia lends memory to its texts, so an update of it could
+    /// give the same memory to others.
+    /// </summary>
+    [AvaloniaFact]
+    public void Kept_words_stay_as_they_are()
+    {
+        MainWindow window = Open();
+        byte[] Pixels()
+        {
+            Settle(window);
+            using ILockedFramebuffer picture = window.CaptureRenderedFrame()!.Lock();
+            byte[] pixels = new byte[picture.RowBytes * picture.Size.Height];
+            Marshal.Copy(picture.Address, pixels, 0, pixels.Length);
+            return pixels;
+        }
+        foreach (string test in (string[])["rbMouse", "rbKeyboard"])
+        {
+            Go(window, test);
+            byte[] before = Pixels();
+            for (int i = 0; i < 3000; i++) new TextLayout($"{i} other words", Typeface.Default, 13, Brushes.White).Dispose();
+            GC.Collect();
+            Assert.Equal(before, Pixels());
+        }
         window.Close();
     }
 

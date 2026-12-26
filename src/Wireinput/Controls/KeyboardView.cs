@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
+using Avalonia.Media.TextFormatting;
 using Wireinput.Input;
 using Wireinput.Measuring;
 
@@ -20,6 +21,7 @@ public sealed class KeyboardView : Control
     private static readonly List<Place> European = Places(true), American = Places(false);
     private static readonly HashSet<int> Drawn = [.. European.Select(place => place.Code)];
 
+    private readonly Words _words = new();
     private readonly Dictionary<int, string> _labels = new(Labels);
     private Dictionary<int, ClickResult> _results = [];
 
@@ -54,12 +56,12 @@ public sealed class KeyboardView : Control
             context.DrawRectangle(fill, new ImmutablePen(colour, isUsed ? 1.5 : 1), area, unit * 0.12, unit * 0.12);
 
             string label = _labels.GetValueOrDefault(place.Code, "");
-            FormattedText text = Palette.Text(label, unit * (label.Length > 1 ? 0.27 : 0.36), result.IsDown ? Palette.Dark : Palette.Ink, FontWeight.Medium);
-            context.DrawText(text, area.Center - new Point(text.Width / 2, text.Height / 2));
+            TextLayout text = _words.Make(label, unit * (label.Length > 1 ? 0.27 : 0.36), result.IsDown ? Palette.Dark : Palette.Ink, FontWeight.Medium);
+            text.Draw(context, area.Center - new Point(text.Width / 2, text.Height / 2));
             if (isBad)
             {
-                FormattedText count = Palette.Text($"{result.Bounces}×", unit * 0.24, Palette.Red, FontWeight.Bold);
-                context.DrawText(count, new Point(area.Right - count.Width - 3, area.Top + 1));
+                TextLayout count = _words.Make($"{result.Bounces}×", unit * 0.24, Palette.Red, FontWeight.Bold);
+                count.Draw(context, new Point(area.Right - count.Width - 3, area.Top + 1));
             }
         }
     }

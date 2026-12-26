@@ -1,4 +1,3 @@
-using System.Globalization;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Immutable;
@@ -21,9 +20,6 @@ internal static class Palette
     public static IImmutableBrush Fade(Color from, Color to) => new ImmutableLinearGradientBrush(
         [new ImmutableGradientStop(0, from), new ImmutableGradientStop(1, to)],
         startPoint: new RelativePoint(0, 0, RelativeUnit.Relative), endPoint: new RelativePoint(0, 1, RelativeUnit.Relative));
-
-    public static FormattedText Text(string text, double size, IBrush brush, FontWeight weight = FontWeight.Normal) => new(
-        text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, new Typeface("fonts:Inter#Inter, $Default", weight: weight), size, brush);
 
     private static ImmutableSolidColorBrush Solid(byte red, byte green, byte blue) => new(Color.FromRgb(red, green, blue));
 }

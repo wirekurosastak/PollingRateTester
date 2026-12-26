@@ -1,3 +1,4 @@
+using System.Runtime;
 using System.Runtime.InteropServices;
 using static Wireinput.Input.Windows.Win32;
 
@@ -18,6 +19,13 @@ internal sealed unsafe class RawInputSource : IInputSource
     private const ushort ButtonWheel = 0x0400;
     private const int WheelStep = 120;
 
+    /// <summary>
+    /// When .NET tidies up its memory, every thread has to wait for some milliseconds, also this one, and the next report would
+    /// seem to be late. So it's done before the test, and then not again until so much memory is used. That's enough for about
+    /// a minute. On Linux it doesn't matter, because there the kernel takes the times.
+    /// </summary>
+    private const long RoomWithoutTidying = 128 << 20;
+
     private readonly DeviceKind _kind;
     private readonly Thread _thread;
     private readonly TaskCompletionSource<uint> _started = new();
@@ -29,6 +37,7 @@ internal sealed unsafe class RawInputSource : IInputSource
     public RawInputSource(DeviceKind kind)
     {
         _kind = kind;
+        if (GCSettings.LatencyMode != GCLatencyMode.NoGCRegion) GC.TryStartNoGCRegion(RoomWithoutTidying);
         _thread = new Thread(Read) { IsBackground = true, Name = "raw input", Priority = ThreadPriority.Highest };
         _thread.Start();
         _started.Task.GetAwaiter().GetResult();
@@ -43,6 +52,14 @@ internal sealed unsafe class RawInputSource : IInputSource
     {
         PostThreadMessage(_started.Task.Result, WM_QUIT, 0, 0);
         _thread.Join();
+        try
+        {
+            if (GCSettings.LatencyMode == GCLatencyMode.NoGCRegion) GC.EndNoGCRegion();
+        }
+        catch (InvalidOperationException)
+        {
+            // The room was used up, so it has already ended by itself.
+        }
     }
 
     private void Read()

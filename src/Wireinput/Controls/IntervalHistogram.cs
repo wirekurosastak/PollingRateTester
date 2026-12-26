@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Media.TextFormatting;
 using Wireinput.Measuring;
 
 namespace Wireinput.Controls;
@@ -11,6 +12,7 @@ public sealed class IntervalHistogram : Control
     private const double Labels = 20;
     private static readonly IBrush Bar = Palette.Fade(Palette.PurpleColor, Color.FromArgb(140, 0, 229, 255));
 
+    private readonly Words _words = new();
     private int[] _bins = [];
     private int _nominalHz;
 
@@ -33,8 +35,8 @@ public sealed class IntervalHistogram : Control
         {
             double x = (times / RateMeter.HistogramRange * _bins.Length + 0.5) * step;
             context.DrawLine(Palette.Grid, new Point(x, 0), new Point(x, height));
-            FormattedText label = Palette.Text(Duration(times * 1e6 / _nominalHz), 10, Palette.Faint);
-            context.DrawText(label, new Point(x - label.Width / 2, height + 6));
+            TextLayout label = _words.Make(Duration(times * 1e6 / _nominalHz), 10, Palette.Faint);
+            label.Draw(context, new Point(x - label.Width / 2, height + 6));
         }
 
         for (int i = 0; i < _bins.Length; i++)

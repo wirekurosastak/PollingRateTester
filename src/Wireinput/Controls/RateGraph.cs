@@ -12,6 +12,7 @@ public sealed class RateGraph : Control
     private static readonly IPen LinePen = new ImmutablePen(Palette.Cyan, 2, lineJoin: PenLineJoin.Round);
     private static readonly IBrush Area = Palette.Fade(Color.FromArgb(80, 0, 229, 255), Color.FromArgb(0, 0, 229, 255));
 
+    private readonly Words _words = new();
     private double[] _values = [];
     private double _top = 125;
 
@@ -40,7 +41,7 @@ public sealed class RateGraph : Control
             if (y - last < 18 && last != double.MaxValue) continue;
             last = y;
             context.DrawLine(Palette.Grid, new Point(0, y), new Point(width, y));
-            context.DrawText(Palette.Text($"{value:0}", 10, Palette.Faint), new Point(2, y - 13));
+            _words.Make($"{value:0}", 10, Palette.Faint).Draw(context, new Point(2, y - 13));
         }
 
         if (_values.Length < 2 || _values.All(value => value == 0)) return;

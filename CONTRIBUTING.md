@@ -27,6 +27,8 @@ src/Wireinput
 ## Good to know
 
 - The reading thread only puts events into a queue. The kernel keeps 5 ms of an 8000 Hz mouse, so it must never wait.
+- What's drawn thirty times a second shouldn't make new objects each time (`Words` keeps them). When .NET tidies
+  up its memory, the reading thread has to wait, too. On Windows that looks as if the mouse had been late.
 - After changing how something looks, look at it: `WIREINPUT_PICTURES=<folder> dotnet test tests/Wireinput.Tests` takes
   pictures of every page. The ones in `docs/images` come from there. Text that's cut off fails the test.
 - A new language is a new column in `Texts.cs`.
